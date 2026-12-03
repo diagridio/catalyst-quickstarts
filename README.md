@@ -49,8 +49,8 @@ Diagrid works with the following agent frameworks:
 | [Mastra](agents/mastra/) | TypeScript | TypeScript agent framework with tool calling, made durable with Diagrid | [typescript-ai](https://github.com/diagridio/typescript-ai) |
 | [CrewAI](agents/crewai/) | Python | Multi-agent crews with role-based collaboration, made durable with Diagrid | [python-ai](https://github.com/diagridio/python-ai) |
 | [LangGraph](agents/langgraph/) | Python | Graph-based agent orchestration with conditional routing, made durable with Diagrid | [python-ai](https://github.com/diagridio/python-ai) |
-| [LangGraph.js](agents/langgraphjs/) | TypeScript | Graph-based agent orchestration for TypeScript, with the end user's verified identity propagated to its tools by Diagrid | [typescript-ai](https://github.com/diagridio/typescript-ai) |
-| [LangChainGo](agents/langchaingo/) | Go | LangChain for Go, with the end user's verified identity propagated to its tools by Diagrid | [go-ai](https://github.com/diagridio/go-ai) |
+| [LangGraph.js](agents/langgraphjs/enterprise-identity/) | TypeScript | Graph-based agent orchestration for TypeScript, with the end user's verified identity propagated to its tools by Diagrid | [typescript-ai](https://github.com/diagridio/typescript-ai) |
+| [LangChainGo](agents/langchaingo/enterprise-identity/) | Go | LangChain for Go, with the end user's verified identity propagated to its tools by Diagrid | [go-ai](https://github.com/diagridio/go-ai) |
 | [Strands](agents/strands/) | Python | Model-driven agent framework from AWS with tool use, made durable with Diagrid | [python-ai](https://github.com/diagridio/python-ai) |
 | [Microsoft Agent Framework](agents/microsoft-dotnet/) | .NET | Enterprise agent framework from Microsoft, made durable with Diagrid | [dotnet-ai](https://github.com/diagridio/dotnet-ai) |
 | [Spring AI](agents/spring-ai/) | Java | Spring's AI framework for Java, made durable with Diagrid | [java-ai](https://github.com/diagridio/java-ai) |
