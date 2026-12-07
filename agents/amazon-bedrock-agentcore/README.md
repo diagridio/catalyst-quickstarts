@@ -56,7 +56,7 @@ diagrid agent create budget-planner --wait
 ## 3. Install the Dependencies
 
 ```bash
-cd agents/bedrock
+cd agents/amazon-bedrock-agentcore
 uv sync
 ```
 
@@ -447,7 +447,7 @@ The run takes about two minutes, and the request waits for its answer. Leave it 
 
 ### Stop the Worker's Session
 
-Watch the logs from step 20. When they show `check_vendor_availability(venue): done` and then `check_vendor_availability(catering): started`, stop the worker's session from another terminal, in the `agents/bedrock` folder with the same variables set.
+Watch the logs from step 20. When they show `check_vendor_availability(venue): done` and then `check_vendor_availability(catering): started`, stop the worker's session from another terminal, in the `agents/amazon-bedrock-agentcore` folder with the same variables set.
 
 Diagrid starts worker sessions with session IDs of its own, not the `SESSION_ID` your request sent. Each session writes to a log stream named `runtime-logs-<session ID>`, so the newest such stream names the worker's session:
 
