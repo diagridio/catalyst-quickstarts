@@ -52,6 +52,7 @@ Diagrid works with the following agent frameworks:
 | [LangGraph.js](agents/langgraphjs/enterprise-identity/) | TypeScript | Graph-based agent orchestration for TypeScript, with the end user's verified identity propagated to its tools by Diagrid | [typescript-ai](https://github.com/diagridio/typescript-ai) |
 | [LangChainGo](agents/langchaingo/enterprise-identity/) | Go | LangChain for Go, with the end user's verified identity propagated to its tools by Diagrid | [go-ai](https://github.com/diagridio/go-ai) |
 | [Strands](agents/strands/) | Python | Model-driven agent framework from AWS with tool use, made durable with Diagrid | [python-ai](https://github.com/diagridio/python-ai) |
+| [Strands on Bedrock AgentCore](agents/amazon-bedrock-agentcore/) | Python | The Strands agent deployed to Amazon Bedrock AgentCore Runtime, made durable with Diagrid | [python-ai](https://github.com/diagridio/python-ai) |
 | [Microsoft Agent Framework](agents/microsoft-dotnet/) | .NET | Enterprise agent framework from Microsoft, made durable with Diagrid | [dotnet-ai](https://github.com/diagridio/dotnet-ai) |
 | [Spring AI](agents/spring-ai/) | Java | Spring's AI framework for Java, made durable with Diagrid | [java-ai](https://github.com/diagridio/java-ai) |
 | [Google ADK](agents/adk/) | Python | Google's Agent Development Kit, running on OpenAI through LiteLLM, made durable with Diagrid | [python-ai](https://github.com/diagridio/python-ai) |
