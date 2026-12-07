@@ -1,0 +1,116 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: Execution role and AgentCore Runtime for the budget-planner agent
+
+Parameters:
+  ImageUri:
+    Type: String
+    Description: The agent image in ECR, with its tag
+  AgentSecretArn:
+    Type: String
+    Description: The secret that holds the agent's Diagrid credentials (DAPR_API_TOKEN)
+  DaprGrpcEndpoint:
+    Type: String
+  DaprHttpEndpoint:
+    Type: String
+  BedrockModelId:
+    Type: String
+    Default: us.amazon.nova-lite-v1:0
+  BedrockMaxTokens:
+    Type: String
+    Default: ""
+  KeepAlive:
+    Type: String
+    Default: "false"
+    AllowedValues: ["true", "false"]
+    Description: "true keeps each session running until Diagrid stops it or it reaches its maximum lifetime"
+  LongRunSeconds:
+    Type: String
+    Default: "0"
+    Description: "Seconds each vendor check takes; 0 turns the slow tool off"
+
+Resources:
+  ExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: agentcore-quickstart-budget-planner
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: AssumeRolePolicy
+            Effect: Allow
+            Principal:
+              Service: bedrock-agentcore.amazonaws.com
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub arn:aws:bedrock-agentcore:${AWS::Region}:${AWS::AccountId}:*
+      Policies:
+        - PolicyName: agentcore-quickstart-budget-planner
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: ECRImageAccess
+                Effect: Allow
+                Action: [ecr:BatchGetImage, ecr:GetDownloadUrlForLayer]
+                Resource: !Sub arn:aws:ecr:${AWS::Region}:${AWS::AccountId}:repository/agentcore-quickstart-budget-planner
+              - Sid: ECRTokenAccess
+                Effect: Allow
+                Action: ecr:GetAuthorizationToken
+                Resource: "*"
+              - Effect: Allow
+                Action: [logs:DescribeLogStreams, logs:CreateLogGroup]
+                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/bedrock-agentcore/runtimes/*
+              - Effect: Allow
+                Action: logs:PutResourcePolicy
+                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/bedrock-agentcore/runtimes/agentcore_quickstart_budget_planner-*
+              - Effect: Allow
+                Action: logs:DescribeLogGroups
+                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:*
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/bedrock-agentcore/runtimes/*:log-stream:*
+              - Effect: Allow
+                Action: [xray:PutTraceSegments, xray:PutTelemetryRecords, xray:GetSamplingRules, xray:GetSamplingTargets]
+                Resource: "*"
+              - Effect: Allow
+                Action: cloudwatch:PutMetricData
+                Resource: "*"
+                Condition:
+                  StringEquals:
+                    cloudwatch:namespace: bedrock-agentcore
+              - Sid: BedrockModelInvocation
+                Effect: Allow
+                Action: [bedrock:InvokeModel, bedrock:InvokeModelWithResponseStream]
+                Resource:
+                  - arn:aws:bedrock:*::foundation-model/*
+                  - !Sub arn:aws:bedrock:${AWS::Region}:${AWS::AccountId}:*
+              - Sid: ReadAgentSecret
+                Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref AgentSecretArn
+
+  Runtime:
+    Type: AWS::BedrockAgentCore::Runtime
+    Properties:
+      AgentRuntimeName: agentcore_quickstart_budget_planner
+      AgentRuntimeArtifact:
+        ContainerConfiguration:
+          ContainerUri: !Ref ImageUri
+      NetworkConfiguration:
+        NetworkMode: PUBLIC
+      RoleArn: !GetAtt ExecutionRole.Arn
+      EnvironmentVariables:
+        DAPR_GRPC_ENDPOINT: !Ref DaprGrpcEndpoint
+        DAPR_HTTP_ENDPOINT: !Ref DaprHttpEndpoint
+        AGENT_SECRET_ARN: !Ref AgentSecretArn
+        AWS_REGION: !Ref AWS::Region
+        BEDROCK_MODEL_ID: !Ref BedrockModelId
+        BEDROCK_MAX_TOKENS: !Ref BedrockMaxTokens
+        AGENT_WORKER_KEEPALIVE: !Ref KeepAlive
+        LONG_RUN_SECONDS: !Ref LongRunSeconds
+
+Outputs:
+  RuntimeArn:
+    Value: !GetAtt Runtime.AgentRuntimeArn
