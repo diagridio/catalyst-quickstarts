@@ -55,7 +55,7 @@ The expected output contains the name of the organization, your user name, and t
 Clone the quickstart code from GitHub:
 
 ```bash
-git clone https://github.com/diagridio/catalyst-quickstarts
+git clone https://github.com/diagridio/catalyst-quickstarts.git diagrid-quickstarts
 ```
 
 Navigate to the quickstart directory:
@@ -63,13 +63,13 @@ Navigate to the quickstart directory:
 **macOS/Linux:**
 
 ```bash
-cd catalyst-quickstarts/invocation/java
+cd diagrid-quickstarts/invocation/java
 ```
 
 **Windows:**
 
 ```powershell
-cd catalyst-quickstarts\invocation\java
+cd diagrid-quickstarts\invocation\java
 ```
 
 ## 4. Install Dependencies

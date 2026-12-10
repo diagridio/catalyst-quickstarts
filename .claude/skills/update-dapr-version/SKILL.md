@@ -28,7 +28,7 @@ bash <script> <version> <start-path>
 ### Example
 
 ```bash
-bash .claude/skills/update-dapr-version/update-dapr-dotnet.sh 1.17.0 /workspaces/catalyst-quickstarts
+bash .claude/skills/update-dapr-version/update-dapr-dotnet.sh 1.17.0 /workspaces/diagrid-quickstarts
 ```
 
 ## Behavior
