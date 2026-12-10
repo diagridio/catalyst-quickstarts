@@ -59,8 +59,8 @@ diagrid whoami
 ## 3. Clone the quickstart
 
 ```bash
-git clone https://github.com/diagridio/catalyst-quickstarts.git
-cd catalyst-quickstarts/migration
+git clone https://github.com/diagridio/catalyst-quickstarts.git diagrid-quickstarts
+cd diagrid-quickstarts/migration
 ```
 
 ## 4. Run the application on Dapr OSS

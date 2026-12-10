@@ -56,7 +56,7 @@ The expected output contains the name of the organization, your user name, and t
 Clone the quickstart code from GitHub:
 
 ```bash
-git clone https://github.com/diagridio/catalyst-quickstarts
+git clone https://github.com/diagridio/catalyst-quickstarts.git diagrid-quickstarts
 ```
 
 Navigate to the quickstart directory:
@@ -64,13 +64,13 @@ Navigate to the quickstart directory:
 **macOS/Linux:**
 
 ```bash
-cd catalyst-quickstarts/pubsub/python
+cd diagrid-quickstarts/pubsub/python
 ```
 
 **Windows:**
 
 ```powershell
-cd catalyst-quickstarts\pubsub\python
+cd diagrid-quickstarts\pubsub\python
 ```
 
 ## 4. Install Dependencies
