@@ -213,7 +213,7 @@ Stop the `diagrid dev run` from the previous section first, since both bind port
 DIAGRID_QUICKSTART_IDENTITY=local APP_PORT=8006 npm start
 ```
 
-This generates a throwaway RSA key, serves the public half as JWKS on a loopback port the OS picks, and logs three ready-to-paste credentials:
+This generates a throwaway RSA-2048 key for RS256 signing, serves the public half as JWKS on a loopback port the OS picks, and logs three ready-to-paste credentials:
 
 ```text
 Using the canned offline model: no API key needed and the answer is always the same. Set DIAGRID_QUICKSTART_MODEL=openai for a real provider.

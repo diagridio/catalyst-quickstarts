@@ -205,17 +205,17 @@ To stop, press CTRL+C in the terminal running `diagrid dev run`.
 1. **Try the quickstart with no Diagrid project at all** -- no login, no project, no identity provider.
 2. **See the `403`**, which the walkthrough above cannot show you. It needs a credential that verifies but lacks a required scope. Here the issuer is yours, so it can mint one deliberately missing the scope.
 
-Two limits worth knowing. This shows the **inbound** half only: with no Diagrid project there is no MCP server to reach, so the agent is given the in-process tool and the on-behalf-of leg does not appear. And only the agent runs, so nothing binds port 8007. The offline issuer is opt-in via `DIAGRID_QUICKSTART_IDENTITY=local` and is not intended for any deployed image.
+Two limits worth knowing. This shows the **inbound** half only: with no Diagrid project there is no MCP server to reach, so the agent is given the in-process tool and the on-behalf-of leg does not appear. And only the agent runs, so nothing binds port 8007. The offline issuer is never part of a deployment, though: `LocalIdentityIssuer` lives in `src/offline/java`, which only the tests and the `offline` Maven profile compile. The jar the `Dockerfile` copies is built without it, so setting `DIAGRID_QUICKSTART_IDENTITY=local` on a container fails to start rather than quietly trusting a throwaway issuer.
 
 ### 1. Start the Local Issuer
 
 Stop the `diagrid dev run` from the previous section first, since both bind port 8006.
 
 ```bash
-DIAGRID_QUICKSTART_IDENTITY=local mvn -f identity-agent/pom.xml spring-boot:run
+DIAGRID_QUICKSTART_IDENTITY=local mvn -f identity-agent/pom.xml -Poffline spring-boot:run
 ```
 
-`LocalIdentityIssuer` generates a throwaway RSA key, serves the public half as JWKS on a loopback port the OS picks, and logs three ready-to-paste credentials:
+`LocalIdentityIssuer` generates a throwaway RSA-2048 key for RS256 signing, serves the public half as JWKS on a loopback port the OS picks, and logs three ready-to-paste credentials:
 
 ```text
 WARN  i.d.q.s.e.LocalIdentityIssuer : LOCAL IDENTITY MODE - throwaway keys, never a real deployment
@@ -339,7 +339,7 @@ Inside the agent, identity is deliberately ordinary. `POST /agent/run` passes th
 | `identity-agent/.../CatalystMcpClient.java` | The MCP client, and the hand-off that carries the caller onto the thread the transport sends from |
 | `identity-agent/.../AgentToolContext.java` | The tool context: the verified subject and the tool transcript, both owned by the application |
 | `identity-agent/.../CannedChatModel.java` | The deterministic canned model, so the quickstart needs no API key |
-| `identity-agent/.../LocalIdentityIssuer.java` | The opt-in throwaway issuer used by the offline section and by the tests. Never part of a deployment |
+| `identity-agent/src/offline/java/.../LocalIdentityIssuer.java` | The opt-in throwaway issuer used by the offline section and by the tests. Compiled only for the tests and with `-Poffline`, so never part of a deployment |
 | `crm-mcp/.../CrmTools.java` | The stand-in CRM's one tool. It reports the user and the agent it was called for, and verifies nothing -- Diagrid already did |
 | `resources/` | The `MCPServer` registration and the access policy whose `requireUser: true` turns on on-behalf-of |
 | `dev-enterprise-identity.yaml` | The `diagrid dev run` file: `identity-agent` on port 8006, `crm-mcp` on 8007 |
