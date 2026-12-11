@@ -403,8 +403,11 @@ jobs:
       - name: Install Goose
         if: matrix.runtime == 'rust'
         run: |
-          curl -fsSL https://github.com/aaif-goose/goose/releases/download/stable/download_cli.sh \
-            | CONFIGURE=false GOOSE_VERSION=v1.54.0 bash
+          # The installer from a fixed release, checked before it runs; the
+          # moving `stable` release would change it underneath this workflow.
+          curl -fsSL https://github.com/aaif-goose/goose/releases/download/v1.63.0/download_cli.sh -o "$RUNNER_TEMP/download_cli.sh"
+          echo "710f208cf0225ac330f71cc1540d36b10a6be7a850334b5ec4770fe96fbc57c4  $RUNNER_TEMP/download_cli.sh" | sha256sum -c -
+          CONFIGURE=false GOOSE_VERSION=v1.54.0 bash "$RUNNER_TEMP/download_cli.sh"
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/goose" --version
 
