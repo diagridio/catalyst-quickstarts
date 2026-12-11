@@ -427,8 +427,9 @@ environment variable and requires the leading `v` (its GCS layout depends on it)
 curl -sL https://downloads.diagrid.io/cli/install.sh | RELEASE_VERSION="v1.119.0" bash
 ```
 
-CI pins `DIAGRID_CLI_VERSION` in `.github/workflows/e2e-quickstarts.yml`; use the
-same value locally if you want CI parity.
+CI installs the version pinned in `.github/diagrid-cli-version`; use the same
+value locally if you want CI parity. The `Diagrid CLI bump` workflow opens a PR
+when a newer CLI is released.
 
 ## When a suite fails
 

@@ -20,9 +20,7 @@ fi
 if ! command -v diagrid >/dev/null 2>&1; then
   problems+=("diagrid CLI is not on PATH; install the pinned version (see below)")
 else
-  pinned="$(grep -o "DIAGRID_CLI_VERSION: 'v[0-9.]*'" \
-    "$(git rev-parse --show-toplevel)/.github/workflows/e2e-quickstarts.yml" \
-    | grep -o 'v[0-9.]*')"
+  pinned="$(tr -d '[:space:]' < "$(git rev-parse --show-toplevel)/.github/diagrid-cli-version")"
   actual="v$(diagrid version 2>/dev/null | grep -o '[0-9]\+\.[0-9]\+\.[0-9]\+' | head -1)"
   if [ -n "$pinned" ] && [ "$pinned" != "$actual" ]; then
     echo "note: local diagrid $actual, CI pins $pinned. Usually fine; if the CLI"
