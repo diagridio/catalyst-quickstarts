@@ -84,12 +84,12 @@ diagrid project create enterprise-identity-dotnet-quickstart --use --wait
 
 ```bash
 diagrid appid create identity-agent --wait
-diagrid mcpserver create crm-mcp --url http://localhost:8007/mcp --scope identity-agent --spiffe-jwt-header Authorization --spiffe-jwt-prefix "Bearer " --wait
+diagrid apply -f resources/crm-mcp.yaml
 diagrid mcpserver access grant crm-mcp --caller identity-agent --allow-tools "*" --wait
 diagrid mcpserver access user-identity require crm-mcp --wait
 ```
 
-`--scope identity-agent` limits the CRM to `identity-agent`, so that App ID is created first. The second command registers the CRM as an MCP server with the SPIFFE JWT auth profile, so the agent reaches it through Diagrid. `--wait` returns once the server exists, so the two `access` commands that follow can find it.
+`crm-mcp.yaml` scopes the CRM to `identity-agent`, so that App ID is created first. The second command registers the CRM as an MCP server so the agent reaches it through Diagrid.
 
 Registering the MCP server also creates its access policy, which refuses every caller until you grant one. You change that policy with `diagrid mcpserver access` commands; it cannot be applied as a file. `access grant` lets `identity-agent` call every CRM tool.
 
@@ -343,6 +343,7 @@ The outbound half is smaller still. `account_summary` reaches Diagrid's MCP prox
 | `agent/CannedChatClient.cs` | The deterministic canned model, so the quickstart needs no API key |
 | `agent/LocalIdentity.cs` | The opt-in throwaway issuer for the offline section and the tests. Debug builds only |
 | `crm-mcp/Program.cs` | The stand-in CRM behind MCP. Its one tool reports the user and the agent it was called for |
+| `resources/` | `crm-mcp.yaml`, the `MCPServer` registration. Its access policy is set with `diagrid mcpserver access` commands, not a file |
 | `dev-enterprise-identity.yaml` | The `diagrid dev run` file: `identity-agent` on port 8006, `crm-mcp` on 8007 |
 | `unit-tests/IdentityTests.cs` | The offline tests: `401`, `403`, `200`, and the verified subject reaching the tool. `dotnet test unit-tests` |
 | `test.http` | The same four requests, for the VS Code REST Client. Its credential-bearing pair needs the offline issuer |

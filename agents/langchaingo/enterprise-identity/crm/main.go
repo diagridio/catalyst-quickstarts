@@ -23,7 +23,7 @@ const (
 
 	envAppPort = "APP_PORT"
 
-	// mcpPath is the endpoint the README's `diagrid mcpserver create` registers.
+	// mcpPath is the endpoint resources/crm-mcp.yaml registers with Diagrid.
 	mcpPath = "/mcp"
 
 	// toolAccountSummary is the tool the agent calls, named by the same string
@@ -71,8 +71,8 @@ func newMCPServer() *mcp.Server {
 	return server
 }
 
-// newMux serves the CRM over streamable HTTP at the path the
-// README's `diagrid mcpserver create` registers.
+// newMux serves the CRM over streamable HTTP at the path
+// resources/crm-mcp.yaml registers.
 func newMux() *http.ServeMux {
 	server := newMCPServer()
 	mux := http.NewServeMux()

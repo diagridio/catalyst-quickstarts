@@ -85,12 +85,12 @@ diagrid project create enterprise-identity-quickstart --use --wait
 
 ```bash
 diagrid appid create identity-agent --wait
-diagrid mcpserver create crm-mcp --url http://localhost:8007/mcp --scope identity-agent --spiffe-jwt-header Authorization --spiffe-jwt-prefix "Bearer " --wait
+diagrid apply -f resources/crm-mcp.yaml
 diagrid mcpserver access grant crm-mcp --caller identity-agent --allow-tools "*" --wait
 diagrid mcpserver access user-identity require crm-mcp --wait
 ```
 
-`mcpserver create` registers the CRM as an MCP server with the SPIFFE JWT auth profile, so the agent reaches it through Diagrid rather than calling it directly. The `identity-agent` App ID is created first because the CRM is scoped to it; the CRM's own App ID is created by registering the MCP server. `--wait` returns once the server exists, so the two `access` commands that follow can find it.
+`crm-mcp.yaml` registers the CRM as an MCP server, so the agent reaches it through Diagrid rather than calling it directly. The `identity-agent` App ID is created first because the CRM is scoped to it; the CRM's own App ID is created by registering the MCP server.
 
 Registering the MCP server also creates its access policy, which refuses every caller until you grant one. You change that policy with `diagrid mcpserver access` commands; it cannot be applied as a file. `access grant` lets `identity-agent` call every CRM tool.
 
@@ -332,6 +332,7 @@ Inside the agent, identity is deliberately ordinary. `POST /agent/run` passes th
 | `identity-agent/.../CannedChatModel.java` | The deterministic canned model, so the quickstart needs no API key |
 | `identity-agent/.../LocalIdentityIssuer.java` | The opt-in throwaway issuer used by the offline section and by the tests. Never part of a deployment |
 | `crm-mcp/.../CrmTools.java` | The stand-in CRM's one tool. It reports the user and the agent it was called for, and verifies nothing -- Diagrid already did |
+| `resources/` | `crm-mcp.yaml`, the `MCPServer` registration. Its access policy is set with `diagrid mcpserver access` commands, not a file |
 | `dev-enterprise-identity.yaml` | The `diagrid dev run` file: `identity-agent` on port 8006, `crm-mcp` on 8007 |
 | `identity-agent/src/test/java/...` | The offline tests: `401`, `403`, `200`, the verified subject reaching the tool, and the outbound hand-off. `mvn test` |
 | `test.http` | The same four requests, for the VS Code REST Client. Its credential-bearing pair needs the offline issuer |

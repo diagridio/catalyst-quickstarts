@@ -83,12 +83,12 @@ diagrid project create enterprise-identity-js-quickstart --use --wait
 
 ```bash
 diagrid appid create identity-agent --wait
-diagrid mcpserver create crm-mcp --url http://localhost:8007/mcp --scope identity-agent --spiffe-jwt-header Authorization --spiffe-jwt-prefix "Bearer " --wait
+diagrid apply -f resources/crm-mcp.yaml
 diagrid mcpserver access grant crm-mcp --caller identity-agent --allow-tools "*" --wait
 diagrid mcpserver access user-identity require crm-mcp --wait
 ```
 
-`--scope identity-agent` limits the CRM to `identity-agent`, so create that App ID first. `mcpserver create` registers the CRM as an MCP server with the SPIFFE JWT auth profile, so the agent reaches it through Diagrid rather than calling it directly. `--wait` returns once the server exists, so the two `access` commands that follow can find it.
+`crm-mcp.yaml` scopes the CRM to `identity-agent`, so create that App ID first. It registers the CRM as an MCP server, so the agent reaches it through Diagrid rather than calling it directly.
 
 Registering the MCP server also creates its access policy, which refuses every caller until you grant one. You change that policy with `diagrid mcpserver access` commands; it cannot be applied as a file. `access grant` lets `identity-agent` call every CRM tool.
 
@@ -325,6 +325,7 @@ Inside the graph, identity is deliberately ordinary. `POST /agent/run` passes th
 | `main.ts` | The express app, the middleware install, the LangGraph.js graph, `GET /whoami` and `POST /agent/run` |
 | `tools.ts` | Both tools: `myBookings(subject)` runs in-process, `accountSummary(account_id)` goes out through Diagrid's MCP proxy on the `createIdentityFetch()` client and carries the caller with it |
 | `crm_server.ts` | The stand-in CRM behind MCP. Its one tool reports the user and the agent it was called for |
+| `resources/` | `crm-mcp.yaml`, the `MCPServer` registration. Its access policy is set with `diagrid mcpserver access` commands, not a file |
 | `model.ts` | The deterministic canned model, so the quickstart needs no API key |
 | `local_identity.ts` | The opt-in throwaway issuer used by the offline section and the tests. Never part of a deployment |
 | `dev-enterprise-identity.yaml` | The `diagrid dev run` file: `identity-agent` on port 8006, `crm-mcp` on 8007 |

@@ -59,22 +59,20 @@ APP_PORT = 8006
 CRM_APP_ID = "crm-mcp"
 CRM_APP_PORT = 8007
 
-# `identity-agent` is created before the MCPServer on purpose: `mcpserver
-# create --scope` limits the CRM to that App ID, and Diagrid rejects a scope naming an App ID
+# `identity-agent` is created before the MCPServer on purpose: crm-mcp.yaml
+# scopes the CRM to that App ID, and Diagrid rejects a scope naming an App ID
 # that does not exist yet. The CRM's own App ID must NOT be created here --
 # registering the MCP server creates it, and a hand-made one collides by name.
 
 #
-# `mcpserver create` registers the CRM, which also creates its access policy;
-# the policy cannot be applied as a file. `--wait` matters: `diagrid apply`
-# returned before the server existed and the next command failed with
-# "not found". The two `access` commands edit the policy. Without
+# `apply` registers the CRM, which also creates its access policy; the policy
+# cannot be applied as a file. The two `access` commands edit it. Without
 # `user-identity require` the outbound leg would silently
 # downgrade to no user identity at all.
 SETUP = (
     "diagrid project create {project} --use --wait",
     "diagrid appid create identity-agent --wait",
-    'diagrid mcpserver create crm-mcp --url http://localhost:8007/mcp --scope identity-agent --spiffe-jwt-header Authorization --spiffe-jwt-prefix "Bearer " --wait',
+    "diagrid apply -f resources/crm-mcp.yaml",
     'diagrid mcpserver access grant crm-mcp --caller identity-agent --allow-tools "*" --wait',
     "diagrid mcpserver access user-identity require crm-mcp --wait",
 )
