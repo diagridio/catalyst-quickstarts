@@ -33,6 +33,13 @@ SETUP = (
 # directory; the `#` comment line above it is not a command.
 INSTALL = "mvn package -DskipTests"
 
+# Build Quickstart's timeout for INSTALL. A cold `mvn package` on a CI runner
+# (empty ~/.m2) was killed at the 900s default while Maven was still
+# downloading dependencies; the same build with an empty repository takes
+# seconds on a fast connection, so the time goes on the download from Maven
+# Central, not the compile.
+BUILD_TIMEOUT = "2400s"
+
 RUN = "diagrid dev run -f dev-spring-ai-event-planner.yaml --approve"
 
 TEARDOWN = ("diagrid project delete {project}",)
@@ -153,6 +160,7 @@ def get_quickstart():
         "dir": QUICKSTART_DIR,
         "setup": list(SETUP),
         "install": INSTALL,
+        "build_timeout": BUILD_TIMEOUT,
         "run": RUN,
         "teardown": list(TEARDOWN),
         "health_probes": [list(probe) for probe in HEALTH_PROBES],
