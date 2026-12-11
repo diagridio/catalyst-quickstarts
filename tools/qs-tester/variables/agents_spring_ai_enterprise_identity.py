@@ -50,6 +50,8 @@ CRM_APP_PORT = 8007
 # registering the MCP server creates it, and a hand-made one collides by name.
 
 #
+# `apply` returns before the MCP server exists, so the `until` line polls
+# `mcpserver get` until it does; `access grant` fails with "not found" otherwise.
 # `apply` registers the CRM, which also creates its access policy; the policy
 # cannot be applied as a file. The two `access` commands edit it. Without
 # `user-identity require` the outbound leg would silently
@@ -58,6 +60,7 @@ SETUP = (
     "diagrid project create {project} --use --wait",
     "diagrid appid create identity-agent --wait",
     "diagrid apply -f resources/crm-mcp.yaml",
+    "until diagrid mcpserver get crm-mcp > /dev/null 2>&1; do sleep 2; done",
     'diagrid mcpserver access grant crm-mcp --caller identity-agent --allow-tools "*" --wait',
     "diagrid mcpserver access user-identity require crm-mcp --wait",
 )

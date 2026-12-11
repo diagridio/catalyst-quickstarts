@@ -85,9 +85,12 @@ diagrid project create enterprise-identity-dotnet-quickstart --use --wait
 ```bash
 diagrid appid create identity-agent --wait
 diagrid apply -f resources/crm-mcp.yaml
+until diagrid mcpserver get crm-mcp > /dev/null 2>&1; do sleep 2; done
 diagrid mcpserver access grant crm-mcp --caller identity-agent --allow-tools "*" --wait
 diagrid mcpserver access user-identity require crm-mcp --wait
 ```
+
+`diagrid apply` returns before the MCP server exists. The `until` line waits until `diagrid mcpserver get` finds it; without it, `access grant` can fail with "MCP server crm-mcp not found".
 
 `crm-mcp.yaml` scopes the CRM to `identity-agent`, so that App ID is created first. The second command registers the CRM as an MCP server so the agent reaches it through Diagrid.
 
