@@ -18,7 +18,7 @@ jobs:
       id-token: "write"
     environment: shared-production
 
-    if: github.repository_owner == 'diagridio'
+    if: contains(fromJSON('["diagridio", "diagrid-labs"]'), github.repository_owner)
     steps:
       - uses: actions/checkout@v3
       - uses: actions/setup-java@v3

@@ -96,7 +96,7 @@ jobs:
   reap:
     if: >-
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
-      && github.repository_owner == 'diagridio'
+      && contains(fromJSON('["diagridio", "diagrid-labs"]'), github.repository_owner)
     runs-on: ubuntu-latest
     environment: shared-production
     env:
@@ -114,7 +114,7 @@ jobs:
   # here, so registering a suite is one row in variables/suites.py and no YAML
   # edit at all.
   discover:
-    if: github.event_name != 'pull_request' && github.repository_owner == 'diagridio'
+    if: github.event_name != 'pull_request' && contains(fromJSON('["diagridio", "diagrid-labs"]'), github.repository_owner)
     runs-on: ubuntu-latest
     outputs:
       agents: ${{ steps.list.outputs.agents }}
@@ -165,7 +165,7 @@ jobs:
     # condition uses always() and only requires `discover` to have succeeded.
     if: >-
       github.event_name != 'pull_request'
-      && github.repository_owner == 'diagridio'
+      && contains(fromJSON('["diagridio", "diagrid-labs"]'), github.repository_owner)
       && !(github.event_name == 'workflow_dispatch' && inputs.suites != '')
     runs-on: ubuntu-latest
     environment: shared-production
@@ -305,7 +305,7 @@ jobs:
     if: >-
       always()
       && github.event_name != 'pull_request'
-      && github.repository_owner == 'diagridio'
+      && contains(fromJSON('["diagridio", "diagrid-labs"]'), github.repository_owner)
       && needs.discover.result == 'success'
       && needs.discover.outputs.agents != '[]'
     runs-on: ubuntu-latest

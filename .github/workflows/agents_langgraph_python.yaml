@@ -19,7 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: "read"
-    if: github.repository_owner == 'diagridio'
+    if: contains(fromJSON('["diagridio", "diagrid-labs"]'), github.repository_owner)
     steps:
       - uses: actions/checkout@v3
       - uses: astral-sh/setup-uv@v4
