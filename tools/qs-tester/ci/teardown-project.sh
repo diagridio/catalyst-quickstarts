@@ -38,9 +38,10 @@ echo "Deleting project $PROJECT"
 out="$(diagrid project delete "$PROJECT" --yes 2>&1)" || true
 printf '%s\n' "$out"
 
-# Deletion can be asynchronous, so give it a couple of minutes to disappear. A
-# reported failure is final, so it gets one check instead of the full wait.
-tries=24
+# Deletion can be asynchronous, so give it up to 10 minutes to disappear; a
+# project with an MCP server has taken longer than 2. A reported failure is
+# final, so it gets one check instead of the full wait.
+tries=120
 case "$out" in *"Failed to delete"*) tries=1 ;; esac
 for _ in $(seq 1 "$tries"); do
   if ! diagrid project get "$PROJECT" >/dev/null 2>&1; then

@@ -84,12 +84,12 @@ diagrid project create enterprise-identity-js-quickstart --use --wait
 ```bash
 diagrid appid create identity-agent --wait
 diagrid apply -f resources/crm-mcp.yaml
-until diagrid mcpserver get crm-mcp > /dev/null 2>&1; do sleep 2; done
+for i in $(seq 1 60); do diagrid mcpserver access get crm-mcp > /dev/null && break; sleep 2; done
 diagrid mcpserver access grant crm-mcp --caller identity-agent --allow-tools "*" --wait
 diagrid mcpserver access user-identity require crm-mcp --wait
 ```
 
-`diagrid apply` returns before the MCP server exists. The `until` line waits until `diagrid mcpserver get` finds it; without it, `access grant` can fail with "MCP server crm-mcp not found".
+`diagrid apply` returns before the MCP server and its access policy exist. The `for` line checks for the policy every 2 seconds, for up to 2 minutes; until it exists, `access grant` fails with "MCP server crm-mcp not found". If it never appears, the error it printed tells you why, and the `access grant` after it fails the same way.
 
 `crm-mcp.yaml` scopes the CRM to `identity-agent`, so create that App ID first. It registers the CRM as an MCP server, so the agent reaches it through Diagrid rather than calling it directly.
 
