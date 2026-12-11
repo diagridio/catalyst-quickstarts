@@ -11,7 +11,8 @@
 //!
 //!   GET  /            health check, answers once the workflow worker has started
 //!   POST /crash/run   { id, prompt, kill_after_seconds? } runs one release under
-//!                     the workflow instance ID you choose and waits for it
+//!                     the workflow instance ID you choose and waits for it.
+//!                     The id may contain only letters, digits, '-' and '_'.
 //!   POST /crash/kill  kills this process outright, like a real crash
 //!
 //! One release is three Goose turns in one Goose session, each its own
@@ -218,6 +219,20 @@ async fn crash_run(State(app): State<App>, Json(body): Json<Value>) -> Response 
             Some("\"id\" is required: the workflow instance ID to run or attach to".to_string()),
         );
     };
+    // The id also names the run's Goose workspace directory, and
+    // goose::workspace() maps any other character to '_'. Accepting only these
+    // characters keeps one id to one directory.
+    if !id
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    {
+        return reply(
+            StatusCode::BAD_REQUEST,
+            Some(id),
+            None,
+            Some("\"id\" may contain only letters, digits, '-' and '_'".to_string()),
+        );
+    }
     let mut client = app.client.clone();
 
     match client
