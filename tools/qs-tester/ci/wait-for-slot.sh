@@ -27,10 +27,17 @@ TAB="$(printf '\t')"
 # All in-progress "e2e / " jobs of this workflow, one per line, tab-separated:
 # started_at, job id, run id, runner name. Oldest first; the job id breaks ties
 # between jobs that started in the same second.
+#
+# Runs are listed in both states: a run reports "queued" while any of its jobs
+# is still queued (a matrix leg held back by max-parallel, say), even though
+# other jobs in it are already running.
 list_jobs() {
-  local runs run
-  runs="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_FILE/runs?status=in_progress&per_page=100" \
-    --jq '.workflow_runs[].id')"
+  local runs run status
+  runs=""
+  for status in in_progress queued; do
+    runs="$runs $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_FILE/runs?status=$status&per_page=100" \
+      --jq '.workflow_runs[].id')"
+  done
   for run in $runs; do
     gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?filter=latest&per_page=100" \
       --jq '.jobs[]
@@ -55,6 +62,12 @@ while true; do
     exit 0
   fi
   if [ "$rank" -lt 0 ]; then
+    # A job that never finds itself would otherwise wait out the step timeout.
+    missing=$((${missing:-0} + 1))
+    if [ "$missing" -ge 10 ]; then
+      echo "::error::This job never appeared among the in-progress e2e jobs of $WORKFLOW_FILE, so it cannot take a slot. Nothing was provisioned."
+      exit 1
+    fi
     echo "This job is not listed as in progress yet; checking again in ${POLL_SECONDS}s."
   else
     echo "$rank e2e job(s) started before this one and hold or wait for the $SLOTS project slots:"
