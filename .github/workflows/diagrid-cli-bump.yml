@@ -204,7 +204,7 @@ jobs:
   # A commit status rather than a PR comment: it sits in the PR's checks list
   # next to the head commit, it can be made a required check, and it goes
   # stale on its own when someone pushes a new commit.
-  e2e:
+  run-e2e:
     needs: [check, open-pr]
     runs-on: ubuntu-latest
     # The full suite takes about an hour, and can queue behind another run in
