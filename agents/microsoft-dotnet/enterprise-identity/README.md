@@ -206,7 +206,7 @@ To stop, press CTRL+C in the terminal running `diagrid dev run`.
 1. **Try the quickstart with no Diagrid project at all** -- no login, no project, no identity provider.
 2. **See the `403`.** A `403` needs a credential that verifies but lacks a required scope. Here the issuer is yours, so it can mint one deliberately missing a scope.
 
-`agent/LocalIdentity.cs` generates a throwaway RSA key at startup, serves the public half as JWKS on a loopback port the OS picks, and signs three credentials: valid, wrong-scope, and expired.
+`agent/LocalIdentity.cs` generates a throwaway RSA-2048 key at startup for RS256 signing, serves the public half as JWKS on a loopback port the OS picks, and signs three credentials: valid, wrong-scope, and expired.
 
 Two limits worth knowing. It shows the **inbound** half only: with no Diagrid project there is no MCP server to reach, so the agent calls the in-process tool and the on-behalf-of leg does not appear. And it is debug-only — the file is behind `#if DEBUG` and `agent/Dockerfile` publishes `-c Release`, so setting `DIAGRID_QUICKSTART_IDENTITY=local` on a container fails to start rather than disabling authentication.
 

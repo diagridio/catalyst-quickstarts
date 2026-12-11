@@ -30,12 +30,15 @@ import org.slf4j.LoggerFactory;
 
 /**
  * An offline stand-in for the Diagrid identity plane, enabled with
- * {@code DIAGRID_QUICKSTART_IDENTITY=local}. It generates a throwaway RSA key, serves the public
- * half as JWKS on localhost, and logs three credentials, so the 200, 403 and 401 responses are all
- * reachable with no Diagrid project and no identity provider.
+ * {@code DIAGRID_QUICKSTART_IDENTITY=local}. It generates a throwaway RSA-2048 key, signs RS256
+ * credentials with it, serves the public half as JWKS on localhost, and logs three credentials, so
+ * the 200, 403 and 401 responses are all reachable with no Diagrid project and no identity provider.
  *
  * <p><b>Never a real deployment.</b> The private key lives in this process's memory and the
- * credentials it signs are logged in plain text.
+ * credentials it signs are logged in plain text. That is why this file lives in
+ * {@code src/offline/java} and not {@code src/main/java}: the default build, which produces the jar
+ * the Dockerfile copies, does not compile it. The tests always get it, and {@code -Poffline} adds it
+ * to the application for a local run. See the pom.
  */
 final class LocalIdentityIssuer {
 
