@@ -256,7 +256,7 @@ Invoke-RestMethod -Method Post -Uri 'http://localhost:8001/crash/run' -ContentTy
 == APP - release-manager == POST /crash/run 200
 ```
 
-The reply uses the one JSON shape every crash demo in this repo returns, `{"id", "result", "message"}`. If the run has already finished, Goose's reply to the last turn, the finished release notes, comes back in `result` with `message` null, with status `200`. If the wait budget (`CRASH_WAIT_SECONDS`, 120 by default) elapses first, the same shape comes back as a `202` with `result` null and the attach instruction in `message`. That is not a failure: send the same request again to attach again. A request without an `id` is a `400`, and a run that failed or was terminated is a `500` whose `message` names the reason.
+The reply uses the one JSON shape every crash demo in this repo returns, `{"id", "result", "message"}`. If the run has already finished, Goose's reply to the last turn, the finished release notes, comes back in `result` with `message` null, with status `200`. If the wait budget (`CRASH_WAIT_SECONDS`, 120 by default) elapses first, the same shape comes back as a `202` with `result` null and the attach instruction in `message`. That is not a failure: send the same request again to attach again. A request without an `id` is a `400`, and so is an `id` with any character other than letters, digits, `-` and `_`, because the id also names the run's working directory. A run that failed or was terminated is a `500` whose `message` names the reason.
 
 ### Optional: crash the app yourself
 
