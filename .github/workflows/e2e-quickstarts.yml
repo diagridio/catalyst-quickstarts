@@ -103,9 +103,22 @@ jobs:
       DIAGRID_API_KEY: ${{ secrets.DIAGRID_API_KEY }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # With cosign on PATH, install.sh checks the archive's Sigstore bundle
+      # (signed by Diagrid's release workflow) as well as its checksum.
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # install.sh skips the signature check, with only a log line, when no
+      # bundle is published for the version; require its success line so the
+      # check cannot be skipped without failing the step.
       - name: Install diagrid CLI
         run: |
-          curl -sL https://downloads.diagrid.io/cli/install.sh | RELEASE_VERSION="$DIAGRID_CLI_VERSION" bash
+          curl -fsSL https://downloads.diagrid.io/cli/install.sh -o "$RUNNER_TEMP/install-diagrid.sh"
+          RELEASE_VERSION="$DIAGRID_CLI_VERSION" bash "$RUNNER_TEMP/install-diagrid.sh" | tee "$RUNNER_TEMP/install-diagrid.log"
+          if ! grep -q '^Signature verified' "$RUNNER_TEMP/install-diagrid.log"; then
+            echo "::error::The diagrid CLI signature was not verified"
+            exit 1
+          fi
           sudo mv ./diagrid /usr/local/bin
       - name: Delete qs-ci-* projects older than 6h
         run: bash tools/qs-tester/ci/reap-orphans.sh
@@ -216,9 +229,22 @@ jobs:
         with:
           node-version: 'lts/*'
 
+      # With cosign on PATH, install.sh checks the archive's Sigstore bundle
+      # (signed by Diagrid's release workflow) as well as its checksum.
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # install.sh skips the signature check, with only a log line, when no
+      # bundle is published for the version; require its success line so the
+      # check cannot be skipped without failing the step.
       - name: Install diagrid CLI
         run: |
-          curl -sL https://downloads.diagrid.io/cli/install.sh | RELEASE_VERSION="$DIAGRID_CLI_VERSION" bash
+          curl -fsSL https://downloads.diagrid.io/cli/install.sh -o "$RUNNER_TEMP/install-diagrid.sh"
+          RELEASE_VERSION="$DIAGRID_CLI_VERSION" bash "$RUNNER_TEMP/install-diagrid.sh" | tee "$RUNNER_TEMP/install-diagrid.log"
+          if ! grep -q '^Signature verified' "$RUNNER_TEMP/install-diagrid.log"; then
+            echo "::error::The diagrid CLI signature was not verified"
+            exit 1
+          fi
           sudo mv ./diagrid /usr/local/bin
           diagrid version
 
@@ -382,9 +408,22 @@ jobs:
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
           "$HOME/.local/bin/goose" --version
 
+      # With cosign on PATH, install.sh checks the archive's Sigstore bundle
+      # (signed by Diagrid's release workflow) as well as its checksum.
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      # install.sh skips the signature check, with only a log line, when no
+      # bundle is published for the version; require its success line so the
+      # check cannot be skipped without failing the step.
       - name: Install diagrid CLI
         run: |
-          curl -sL https://downloads.diagrid.io/cli/install.sh | RELEASE_VERSION="$DIAGRID_CLI_VERSION" bash
+          curl -fsSL https://downloads.diagrid.io/cli/install.sh -o "$RUNNER_TEMP/install-diagrid.sh"
+          RELEASE_VERSION="$DIAGRID_CLI_VERSION" bash "$RUNNER_TEMP/install-diagrid.sh" | tee "$RUNNER_TEMP/install-diagrid.log"
+          if ! grep -q '^Signature verified' "$RUNNER_TEMP/install-diagrid.log"; then
+            echo "::error::The diagrid CLI signature was not verified"
+            exit 1
+          fi
           sudo mv ./diagrid /usr/local/bin
           diagrid version
 
