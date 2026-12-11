@@ -221,7 +221,7 @@ Stop the `diagrid dev run` from the previous section first, since both bind port
 DIAGRID_QUICKSTART_IDENTITY=local APP_PORT=8006 uv run python main.py
 ```
 
-This generates a throwaway RSA key, serves the public half as JWKS on a loopback port the OS picks, and logs three ready-to-paste credentials:
+This generates a throwaway RSA-2048 key for RS256 signing, serves the public half as JWKS on a loopback port the OS picks, and logs three ready-to-paste credentials:
 
 ```text
 WARNING:root:LOCAL IDENTITY MODE - throwaway keys, never a real deployment

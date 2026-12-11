@@ -60,6 +60,48 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-maven-plugin</artifactId>
       </plugin>
+      <!-- The offline issuer (LocalIdentityIssuer) lives in src/offline/java, outside what the
+           default build compiles into the jar: the Dockerfile ships that jar, and a throwaway issuer
+           the app trusts must not be one environment variable away in a container. The tests
+           always get it, as a test source. The `offline` profile below moves it into the
+           application instead, for a local run. -->
+      <plugin>
+        <groupId>org.codehaus.mojo</groupId>
+        <artifactId>build-helper-maven-plugin</artifactId>
+        <executions>
+          <execution>
+            <id>offline-issuer-for-tests</id>
+            <phase>generate-test-sources</phase>
+            <goals>
+              <goal>add-test-source</goal>
+            </goals>
+            <configuration>
+              <sources>
+                <source>src/offline/java</source>
+              </sources>
+            </configuration>
+          </execution>
+        </executions>
+      </plugin>
+      <!-- `mvn verify` checks the packaged jar itself: no offline issuer in it, and local mode
+           on it exits at startup. See OfflineIssuerPackagingIT. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
+        <configuration>
+          <systemPropertyVariables>
+            <agent.jar>${project.build.directory}/${project.build.finalName}.jar</agent.jar>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
@@ -74,4 +116,44 @@
       </plugin>
     </plugins>
   </build>
+
+  <profiles>
+    <!-- `-Poffline` compiles the offline issuer into the application, for
+         `DIAGRID_QUICKSTART_IDENTITY=local mvn -f identity-agent/pom.xml -Poffline spring-boot:run`.
+         Never build the image's jar with it. It replaces the test-source execution above rather
+         than adding to it, so the class is compiled once. -->
+    <profile>
+      <id>offline</id>
+      <properties>
+        <!-- This build puts the issuer in the jar on purpose, so the packaged-jar check is off. -->
+        <skipITs>true</skipITs>
+      </properties>
+      <build>
+        <plugins>
+          <plugin>
+            <groupId>org.codehaus.mojo</groupId>
+            <artifactId>build-helper-maven-plugin</artifactId>
+            <executions>
+              <execution>
+                <id>offline-issuer-for-tests</id>
+                <phase>none</phase>
+              </execution>
+              <execution>
+                <id>offline-issuer</id>
+                <phase>generate-sources</phase>
+                <goals>
+                  <goal>add-source</goal>
+                </goals>
+                <configuration>
+                  <sources>
+                    <source>src/offline/java</source>
+                  </sources>
+                </configuration>
+              </execution>
+            </executions>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>

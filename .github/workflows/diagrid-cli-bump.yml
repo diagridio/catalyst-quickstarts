@@ -1,0 +1,276 @@
+name: Diagrid CLI bump
+
+# Opens a PR that bumps the pinned Diagrid CLI (.github/diagrid-cli-version)
+# when a newer release is out, then runs the full quickstart e2e suite on the
+# PR's branch and reports the result as a commit status on the PR. It never
+# merges.
+
+on:
+  schedule:
+    # 03:00 UTC, so the bump PR's e2e run is done before the 05:00 nightly
+    # joins the same concurrency group.
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to bump to, e.g. v1.152.0. Empty (the default) means the latest release.'
+        required: false
+        type: string
+        default: ''
+  # For the CLI release pipeline to call:
+  #   POST /repos/<owner>/<repo>/dispatches
+  #   {"event_type": "diagrid-cli-released", "client_payload": {"version": "vX.Y.Z"}}
+  repository_dispatch:
+    types: [diagrid-cli-released]
+  # Dry run only: proves the script still finds every pin location.
+  pull_request:
+    paths:
+      - '.github/workflows/diagrid-cli-bump.yml'
+      - '.github/scripts/diagrid-cli-bump.sh'
+      - '.github/diagrid-cli-version'
+      - 'tools/qs-tester/README.md'
+
+concurrency:
+  group: diagrid-cli-bump-${{ github.event_name == 'pull_request' && github.ref || 'bump' }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  dry-run:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Compare the pin with the latest release
+        run: bash .github/scripts/diagrid-cli-bump.sh
+      # A version that is always newer, so the edits are computed even when
+      # the pin is already current; a pin line that moved fails here.
+      - name: Check every pin location still matches
+        run: bash .github/scripts/diagrid-cli-bump.sh --version v9999.0.0
+
+  check:
+    if: >-
+      github.event_name != 'pull_request'
+      && contains(fromJSON('["diagridio", "diagrid-labs"]'), github.repository_owner)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      current: ${{ steps.plan.outputs.current }}
+      version: ${{ steps.plan.outputs.version }}
+      bump: ${{ steps.dedupe.outputs.bump }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - id: plan
+        name: Compare the pin with the latest release
+        env:
+          # Through the environment, never interpolated into the script: the
+          # payload and the input are free text. The script rejects anything
+          # that is not vX.Y.Z.
+          REQUESTED: ${{ github.event_name == 'repository_dispatch' && github.event.client_payload.version || inputs.version || '' }}
+        run: |
+          if [ -n "$REQUESTED" ]; then
+            bash .github/scripts/diagrid-cli-bump.sh --version "$REQUESTED"
+          else
+            bash .github/scripts/diagrid-cli-bump.sh
+          fi
+
+      - id: dedupe
+        name: Skip when a PR for this version is already open
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NEWER: ${{ steps.plan.outputs.newer }}
+          VERSION: ${{ steps.plan.outputs.version }}
+        run: |
+          if [ "$NEWER" != "true" ]; then
+            echo "bump=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          open="$(gh pr list --repo "$GITHUB_REPOSITORY" --state open \
+            --head "bot/diagrid-cli-$VERSION" --json number --jq 'length')"
+          if [ "$open" != "0" ]; then
+            echo "A bump PR for $VERSION is already open; nothing to do."
+            echo "bump=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "bump=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Same install as e2e-quickstarts.yml. A release that does not install, or
+  # whose signature is not verified, fails here and no PR is opened.
+  verify-install:
+    needs: check
+    if: needs.check.outputs.bump == 'true'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+
+      - name: Install the new CLI and require a verified signature
+        env:
+          VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          curl -fsSL https://downloads.diagrid.io/cli/install.sh -o "$RUNNER_TEMP/install-diagrid.sh"
+          RELEASE_VERSION="$VERSION" bash "$RUNNER_TEMP/install-diagrid.sh" | tee "$RUNNER_TEMP/install-diagrid.log"
+          if ! grep -q '^Signature verified' "$RUNNER_TEMP/install-diagrid.log"; then
+            echo "::error::The signature of diagrid CLI $VERSION was not verified; not opening a bump PR"
+            exit 1
+          fi
+          ./diagrid version | tee "$RUNNER_TEMP/diagrid-version.txt"
+          if ! grep -q "^Version: ${VERSION#v}$" "$RUNNER_TEMP/diagrid-version.txt"; then
+            echo "::error::The installed CLI does not report version ${VERSION#v}"
+            exit 1
+          fi
+
+  open-pr:
+    needs: [check, verify-install]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      branch: ${{ steps.push.outputs.branch }}
+      sha: ${{ steps.push.outputs.sha }}
+      pr: ${{ steps.pr.outputs.number }}
+    env:
+      GH_TOKEN: ${{ github.token }}
+      CURRENT: ${{ needs.check.outputs.current }}
+      VERSION: ${{ needs.check.outputs.version }}
+      BASE: ${{ github.event.repository.default_branch }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+
+      - name: Bump the pin
+        run: bash .github/scripts/diagrid-cli-bump.sh --version "$VERSION" --write
+
+      - id: push
+        name: Commit to the bump branch
+        run: |
+          branch="bot/diagrid-cli-$VERSION"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git switch -c "$branch"
+          git commit -a -m "build: bump the Diagrid CLI from $CURRENT to $VERSION"
+          # The branch belongs to this workflow. A leftover from an earlier run
+          # that failed before opening its PR is replaced.
+          git push --force origin "$branch"
+          echo "branch=$branch" >> "$GITHUB_OUTPUT"
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - id: pr
+        name: Open the PR
+        env:
+          BRANCH: ${{ steps.push.outputs.branch }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          cat > "$RUNNER_TEMP/body.md" <<EOF
+          Bumps the Diagrid CLI that CI and the dev containers install from \`$CURRENT\` to \`$VERSION\`.
+
+          - The release installed with a verified signature in [this run]($RUN_URL).
+          - The full quickstart e2e suite runs on this branch. Its result appears as the \`e2e-quickstarts (Diagrid CLI bump)\` status on the head commit.
+          - Opened by the \`Diagrid CLI bump\` workflow. It never merges; review and merge by hand.
+
+          To re-run the e2e suite: \`gh workflow run e2e-quickstarts.yml --ref $BRANCH\`.
+          EOF
+          gh pr create --repo "$GITHUB_REPOSITORY" --base "$BASE" --head "$BRANCH" \
+            --title "build: bump the Diagrid CLI to $VERSION" \
+            --body-file "$RUNNER_TEMP/body.md" --label dependencies
+          echo "number=$(gh pr view "$BRANCH" --repo "$GITHUB_REPOSITORY" --json number --jq .number)" >> "$GITHUB_OUTPUT"
+
+      - name: Close older bump PRs
+        env:
+          BRANCH: ${{ steps.push.outputs.branch }}
+          NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          gh pr list --repo "$GITHUB_REPOSITORY" --state open --json number,headRefName \
+            --jq ".[] | select(.headRefName | startswith(\"bot/diagrid-cli-\")) | select(.headRefName != \"$BRANCH\") | .number" \
+          | while read -r old; do
+              gh pr close "$old" --repo "$GITHUB_REPOSITORY" --delete-branch \
+                --comment "Superseded by #$NUMBER, which bumps to $VERSION."
+            done
+
+  # A commit status rather than a PR comment: it sits in the PR's checks list
+  # next to the head commit, it can be made a required check, and it goes
+  # stale on its own when someone pushes a new commit.
+  run-e2e:
+    needs: [check, open-pr]
+    runs-on: ubuntu-latest
+    # The full suite takes about an hour, and can queue behind another run in
+    # the e2e-quickstarts concurrency group.
+    timeout-minutes: 330
+    permissions:
+      actions: write
+      statuses: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BRANCH: ${{ needs.open-pr.outputs.branch }}
+      SHA: ${{ needs.open-pr.outputs.sha }}
+      STATUS_CONTEXT: e2e-quickstarts (Diagrid CLI bump)
+    steps:
+      - id: dispatch
+        name: Dispatch e2e-quickstarts on the bump branch
+        run: |
+          status() {
+            gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$1" \
+              -f context="$STATUS_CONTEXT" -f description="$2" ${3:+-f target_url="$3"} >/dev/null
+          }
+          status pending "Dispatching e2e-quickstarts"
+          out="$(gh workflow run e2e-quickstarts.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH" 2>&1)"
+          echo "$out"
+          run_id="$(grep -Eo 'actions/runs/[0-9]+' <<<"$out" | grep -Eo '[0-9]+$' | head -1 || true)"
+          # Older gh does not print the run URL; find the run by its commit.
+          for _ in $(seq 30); do
+            [ -n "$run_id" ] && break
+            sleep 10
+            run_id="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow e2e-quickstarts.yml \
+              --branch "$BRANCH" --event workflow_dispatch --json databaseId,headSha \
+              --jq "[.[] | select(.headSha == \"$SHA\")][0].databaseId // empty")"
+          done
+          if [ -z "$run_id" ]; then
+            status error "Could not find the dispatched e2e-quickstarts run"
+            echo "::error::Could not find the dispatched e2e-quickstarts run"
+            exit 1
+          fi
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$run_id"
+          status pending "e2e-quickstarts is running" "$url"
+          echo "run_id=$run_id" >> "$GITHUB_OUTPUT"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+
+      - id: wait
+        name: Wait for the run and report it on the PR
+        env:
+          RUN_ID: ${{ steps.dispatch.outputs.run_id }}
+          RUN_URL: ${{ steps.dispatch.outputs.url }}
+        run: |
+          gh run watch "$RUN_ID" --repo "$GITHUB_REPOSITORY" --interval 60 >/dev/null || true
+          conclusion="$(gh run view "$RUN_ID" --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion)"
+          case "$conclusion" in
+            success)   state=success; desc="All e2e-quickstarts jobs passed" ;;
+            failure)   state=failure; desc="e2e-quickstarts failed; open the run for the failing legs" ;;
+            cancelled) state=error;   desc="e2e-quickstarts was cancelled before it finished; dispatch it again" ;;
+            *)         state=error;   desc="e2e-quickstarts ended with conclusion '$conclusion'" ;;
+          esac
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state="$state" \
+            -f context="$STATUS_CONTEXT" -f description="$desc" -f target_url="$RUN_URL" >/dev/null
+          echo "reported=true" >> "$GITHUB_OUTPUT"
+          echo "e2e-quickstarts: $conclusion ($RUN_URL)"
+          [ "$state" = success ]
+
+      - name: Mark the status as errored if this job broke
+        if: failure() && steps.wait.outputs.reported != 'true'
+        run: |
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$SHA" -f state=error \
+            -f context="$STATUS_CONTEXT" -f description="The bump workflow could not run e2e-quickstarts" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >/dev/null

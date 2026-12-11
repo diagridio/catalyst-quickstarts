@@ -1,6 +1,6 @@
 # Same shape as every other Java image in this repository: the jar is built by Maven first and the
-# image only carries it. 21, not 11, because Spring Boot 4 requires it.
-FROM amazoncorretto:21-alpine@sha256:600e99e39da14b6a909027a924136c423e9334cb7347a8a77d5908bdaa3011b7
+# image only carries it.
+FROM amazoncorretto:25-alpine@sha256:1124f698f69d2185828dbd1a1ebeb9aee21884ac64bed7af3deeafd20b21a9dc
 EXPOSE 8006
 ENV APP_PORT=8006
 VOLUME /tmp

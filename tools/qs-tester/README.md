@@ -33,8 +33,8 @@ automatically.
   covers the invocation readiness gate against `flaky_server.py`, and
   `teardown.robot` covers the two Stop Quickstart paths that release nothing.
   `keywords.robot` also covers the Diagrid-attach gate. None need credentials, they run in seconds, and
-  CI's `lint` job runs the whole directory on every PR that trips the
-  workflow's `paths` filter — run them locally too when you touch
+  CI's `lint` job runs the whole directory on every PR — run them locally too
+  when you touch
   `process.resource`, `catalyst.resource` or either gate.
 - `variables/quickstarts.py` — the per-(API, language) table. **Everything in it is
   transcribed from a README.** Change a README, change this file.
@@ -51,9 +51,8 @@ automatically.
   both. The module docstring spells out the exemptions and the one known hole.
   It exists because the skill's examples went stale the moment the provisioning
   flags changed and nobody noticed — prose that nobody checks is prose that
-  drifts. Needs no credentials, and CI's `lint` job runs it on every PR that
-  touches the skill directory, a quickstart README or the harness — all three
-  are in the workflow's `paths` filter, so a skill-only PR does trigger a run.
+  drifts. Needs no credentials, and CI's `lint` job runs it on every PR,
+  including one that touches only the skill directory.
 - `ci/` — Diagrid project lifecycle scripts.
 - `variables/suites.py` — the registry of every suite. The lint dryrun, the CI
   agents matrix and doc-sync all read it, so registering a suite is one row here
@@ -64,7 +63,15 @@ automatically.
   `/` and `-` replaced by `_`, so `agents/spring-ai/event-planner` is
   `variables/agents_spring_ai_event_planner.py`.
 - `ci/list-suites.py` — reads the manifest for CI (`--paths`, `--matrix agent`,
-  `--validate`, `--row <suite>`).
+  `--matrix canonical`, `--select <changed-files>`, `--validate`,
+  `--row <suite>`).
+- `ci/select_suites.py` — maps a pull request's changed paths onto the legs it
+  needs. See "Which legs a pull request runs" below.
+- `ci/plan-run.sh` — the workflow's `plan` job: picks the legs for a nightly,
+  a dispatch or a pull request.
+- `ci/wait-for-slot.sh` — holds a leg until fewer than `E2E_PROJECT_SLOTS` (2)
+  legs, across every run of the workflow, started before it, so pull request
+  runs and the nightly share the project cap without cancelling each other.
 - `ci/check_mutation.py` — the mutation check's verdict: did the mutated run fail
   on the assertion the mutation broke, or on something else? See "Running an
   agent-family suite locally" below.
@@ -246,22 +253,57 @@ differ and are worth knowing before you touch one:
    Diagrid-attach gate" in the skill's `references/agent-quickstart.md`.
 
 Nightly membership is per suite (`nightly` in the manifest), and CI reads it
-only for agent-family rows — canonical scheduling stays the business of the
-`e2e` job's own hand-written language matrix. Each agent leg costs a project
-with managed services plus real model tokens, so suites left at
-`nightly: False` run only on `workflow_dispatch`.
+only for agent-family rows — the nightly runs every canonical language and
+API. Each agent leg costs a project with managed services plus real model
+tokens, so suites left at `nightly: False` run only on `workflow_dispatch` and
+on pull requests that change them.
 
 A plain `workflow_dispatch` runs the canonical matrix and **every** registered
 agent suite, which is a project per language plus a project per suite, in the
 `shared-production` environment, and any failure files the `e2e-failure` issue.
 To check only some suites, give the `suites` input comma-separated suite names
 (the `name` column of `suites.py`, no spaces). That skips the canonical matrix and
-runs just those agent suites. An unknown name fails the `discover` job before
+runs just those agent suites. An unknown name fails the `plan` job before
 anything is provisioned.
 
 ```bash
 gh workflow run e2e-quickstarts.yml --ref <branch> -f suites=crewai,adk
 ```
+
+### Which legs a pull request runs
+
+Every pull request runs the workflow. The `plan` job lists the changed paths
+and `ci/select_suites.py` maps each one onto legs, reading only `suites.py`:
+
+| Changed path | Legs |
+|---|---|
+| `state/python/...` | `e2e / python`, running `state` only |
+| `state/tests/quickstart.robot` | `state` in all four languages |
+| `agents/crewai/...` | `e2e / agents-crewai` |
+| `agents/langgraph/enterprise-identity/...` | `e2e / agents-enterprise-identity` only (deepest quickstart wins) |
+| `tools/qs-tester/variables/agents_<x>.py` | that agent suite |
+| `tools/qs-tester/variables/quickstarts.py` | every canonical leg |
+| the rest of `tools/qs-tester/`, the workflow, `.github/diagrid-cli-version` | the wide set: every canonical leg and the nightly agent suites |
+| any `*.md`, any Dockerfile | nothing |
+| `tools/qs-tester/{docsync,tests,resources/tests}/` | nothing (the `lint` job covers them) |
+| anything else, e.g. `dapr-agents/`, `agents/base` | nothing (no suite reads it) |
+
+READMEs select nothing because suites run the commands transcribed into
+`variables/`, not the README; doc-sync in `lint` fails a README whose commands
+no longer match. A suite at `nightly: False` is not in the wide set but does run
+when its own files change.
+
+Nothing selected means nothing is provisioned, and `e2e-summary` still passes,
+so it can be the required check. It fails if any leg or `lint` fails, and when a
+selected leg cannot get the secrets it needs. A pull request from a fork gets
+no secrets: its legs are skipped with a warning. A Dependabot pull request gets
+only Dependabot secrets, so `DIAGRID_API_KEY` (and `OPENAI_API_KEY` or
+`ANTHROPIC_API_KEY` for agent suites that call a model) must exist as
+Dependabot secrets for its legs to run.
+
+Legs from every run share `E2E_PROJECT_SLOTS` (2) project slots through
+`ci/wait-for-slot.sh`. A leg waits rather than being cancelled, so no run
+cancels another and no project leaks.
 
 ### Running an agent-family suite locally
 
@@ -427,8 +469,9 @@ environment variable and requires the leading `v` (its GCS layout depends on it)
 curl -sL https://downloads.diagrid.io/cli/install.sh | RELEASE_VERSION="v1.119.0" bash
 ```
 
-CI pins `DIAGRID_CLI_VERSION` in `.github/workflows/e2e-quickstarts.yml`; use the
-same value locally if you want CI parity.
+CI installs the version pinned in `.github/diagrid-cli-version`; use the same
+value locally if you want CI parity. The `Diagrid CLI bump` workflow opens a PR
+when a newer CLI is released.
 
 ## When a suite fails
 
