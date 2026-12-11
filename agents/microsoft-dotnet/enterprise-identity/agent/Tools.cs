@@ -15,7 +15,7 @@ public static class Tools
 
     public const string AccountSummaryToolName = "account_summary";
 
-    /// <summary>The MCP server as registered with Diagrid in <c>resources/crm-mcp.yaml</c>.</summary>
+    /// <summary>The MCP server as registered with Diagrid by the README's <c>diagrid mcpserver create</c>.</summary>
     private const string McpServerName = "crm-mcp";
 
     private const string DefaultDaprHttpEndpoint = "http://localhost:3500";

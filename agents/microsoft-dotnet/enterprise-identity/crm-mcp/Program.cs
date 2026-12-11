@@ -14,7 +14,7 @@ builder.Services
 builder.Services.AddHttpContextAccessor();
 
 var app = builder.Build();
-// "/mcp" explicitly, which is where resources/crm-mcp.yaml registers this server with Diagrid.
+// "/mcp" explicitly, which is where the README's `diagrid mcpserver create --url` registers this server.
 app.MapMcp("/mcp");
 
 await app.RunAsync();

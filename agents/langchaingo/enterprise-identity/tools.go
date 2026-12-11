@@ -27,8 +27,8 @@ const (
 
 	argAccountID = "account_id"
 
-	// mcpServerName is the MCPServer resource registered by
-	// resources/crm-mcp.yaml.
+	// mcpServerName is the MCPServer resource registered by the
+	// README's `diagrid mcpserver create`.
 	mcpServerName = "crm-mcp"
 
 	// mcpProxyPath is Diagrid's MCP proxy. Reaching a tool through this path

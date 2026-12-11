@@ -15,7 +15,7 @@
   <description>A stand-in CRM behind MCP, which reports the user and the agent a call arrived for</description>
 
   <dependencies>
-    <!-- The MCP streamable-HTTP endpoint resources/crm-mcp.yaml registers with Diagrid,
+    <!-- The MCP streamable-HTTP endpoint the README's `diagrid mcpserver create` registers,
          auto-configured rather than hand-rolled. -->
     <dependency>
       <groupId>org.springframework.ai</groupId>
