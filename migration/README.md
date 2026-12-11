@@ -123,7 +123,7 @@ The report lists the five resources that migrate, and none needs changes. It als
 The operator's webhook needs [cert-manager](https://cert-manager.io/) to issue its certificate:
 
 ```bash
-kubectl apply -f https://github.com/cert-manager/cert-manager/releases/latest/download/cert-manager.yaml
+kubectl apply -f https://github.com/cert-manager/cert-manager/releases/download/v1.21.3/cert-manager.yaml
 kubectl wait --for=condition=Available -n cert-manager deploy --all --timeout=120s
 diagrid k8s-operator install --wait
 ```

@@ -1,5 +1,5 @@
 # Use the official Python base image
-FROM python:3.12-alpine
+FROM python:3.12-alpine@sha256:f78d4aeebc7903c6a445e7480e2d765dc0f67e6d235564e66f1f556172e60612
 
 # Set the working directory inside the container
 WORKDIR /app

@@ -21,13 +21,13 @@ jobs:
       contents: "read"
     if: contains(fromJSON('["diagridio", "diagrid-labs"]'), github.repository_owner)
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Pinned to the toolchain the quickstart's go.mod asks for, which is the
       # one github.com/diagridio/go-ai v0.2.0 requires. Without this step the
       # runner's older Go would have to download a toolchain mid-build, and with
       # GOTOOLCHAIN=local it would fail outright.
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
         with:
           go-version: '1.26.4'
           cache-dependency-path: agents/langchaingo/enterprise-identity/go.sum
