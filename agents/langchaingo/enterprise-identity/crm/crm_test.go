@@ -121,7 +121,7 @@ func TestTheCRMReportsBothIdentitiesFromTheToken(t *testing.T) {
 }
 
 func TestTheCRMSaysSoWhenTheCallCarriesNoUser(t *testing.T) {
-	// requireUser: false on the access policy, or a call the agent made outside
+	// No user-identity requirement on the access policy, or a call the agent made outside
 	// a verified request, both look like this.
 	cases := []struct {
 		name   string

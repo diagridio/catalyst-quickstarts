@@ -87,8 +87,12 @@ diagrid project create enterprise-identity-quickstart --use --wait
 ```bash
 diagrid appid create identity-agent --wait
 diagrid apply -f resources/crm-mcp.yaml
-diagrid apply -f resources/crm-mcp-access.yaml
+for i in $(seq 1 60); do diagrid mcpserver access get crm-mcp > /dev/null && break; sleep 2; done
+diagrid mcpserver access grant crm-mcp --caller identity-agent --allow-tools "*" --wait
+diagrid mcpserver access user-identity require crm-mcp --wait
 ```
+
+`diagrid apply` returns before the MCP server and its access policy exist. The `for` line checks for the policy every 2 seconds, for up to 2 minutes; until it exists, `access grant` fails with "MCP server crm-mcp not found". If it never appears, the error it printed tells you why, and the `access grant` after it fails the same way.
 
 `crm-mcp.yaml` scopes the CRM to `identity-agent`, so that App ID is created first. The CRM needs no such step — registering the MCP server creates its App ID for you.
 
@@ -104,21 +108,9 @@ auth:
       headerValuePrefix: "Bearer "
 ```
 
-And the access policy has to ask for a user:
+And the access policy has to ask for a user. Registering the MCP server also creates its access policy, which refuses every caller until you grant one. You change that policy with `diagrid mcpserver access` commands; it cannot be applied as a file. In step 3, `access grant` lets `identity-agent` call every CRM tool.
 
-```yaml
-rules:
-  - callers:
-      - appID: identity-agent
-    grants:
-      - capability: tools
-        names: ["*"]
-auth:
-  spiffeJWT:
-    requireUser: true
-```
-
-`requireUser: true` is the switch. With it, Diagrid mints a token carrying the calling user before forwarding to the CRM, and refuses the call outright when there is no user to act for. Without it, the call reaches the CRM with no user attached.
+`access user-identity require` is the switch. With it, Diagrid mints a token carrying the calling user before forwarding to the CRM, and refuses the call outright when there is no user to act for. Without it, the call reaches the CRM with no user attached.
 
 4. Run the agent with Diagrid:
 
@@ -350,7 +342,7 @@ Inside the graph, identity is deliberately ordinary. `POST /agent/run` passes th
 | `main.py` | The FastAPI app, the two-line middleware install, the LangGraph graph, `GET /whoami` and `POST /agent/run` |
 | `tools.py` | Both tools: `my_bookings(subject)` runs in-process, `account_summary(account_id)` goes out through Diagrid's MCP proxy and carries the caller with it |
 | `crm_server.py` | The stand-in CRM behind MCP. Its one tool reports the user and the agent it was called for |
-| `resources/` | `crm-mcp.yaml` registers the CRM with the SPIFFE JWT auth profile; `crm-mcp-access.yaml` grants the agent access and sets `requireUser: true`. On-behalf-of needs both |
+| `resources/` | `crm-mcp.yaml` registers the CRM with the SPIFFE JWT auth profile. On-behalf-of also needs the access policy to require a user, which step 3 sets with `diagrid mcpserver access` |
 | `fake_model.py` | The deterministic canned model, so the quickstart needs no API key |
 | `local_identity.py` | The opt-in throwaway issuer used by the offline section and by `test_identity.py`. Never part of a deployment |
 | `dev-enterprise-identity.yaml` | The `diagrid dev run` file: `identity-agent` on port 8006, `crm-mcp` on 8007 |
