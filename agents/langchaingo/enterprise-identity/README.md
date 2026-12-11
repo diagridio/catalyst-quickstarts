@@ -86,26 +86,15 @@ diagrid project create enterprise-identity-quickstart --use --wait
 ```bash
 diagrid appid create identity-agent --wait
 diagrid apply -f resources/crm-mcp.yaml
-diagrid apply -f resources/crm-mcp-access.yaml
+diagrid mcpserver access grant crm-mcp --caller identity-agent --allow-tools "*" --wait
+diagrid mcpserver access user-identity require crm-mcp --wait
 ```
 
 `crm-mcp.yaml` scopes the CRM to `identity-agent`, so that App ID is created first; registering the MCP server creates the CRM's own App ID.
 
-The first registers the CRM as an MCP server. The second grants access:
+Registering the MCP server also creates its access policy, which refuses every caller until you grant one. You change that policy with `diagrid mcpserver access` commands; it cannot be applied as a file. `access grant` lets `identity-agent` call every CRM tool.
 
-```yaml
-rules:
-  - callers:
-      - appID: identity-agent
-    grants:
-      - capability: tools
-        names: ["*"]
-auth:
-  spiffeJWT:
-    requireUser: true
-```
-
-`requireUser: true` is what turns on on-behalf-of. With it set, Diagrid mints a token carrying the calling user before forwarding to the CRM, and refuses the call outright when there is no user to act for. Leave it off and the CRM is reached by the agent alone, with no user attached.
+`access user-identity require` is what turns on on-behalf-of. With it set, Diagrid mints a token carrying the calling user before forwarding to the CRM, and refuses the call outright when there is no user to act for. Leave it off and the CRM is reached by the agent alone, with no user attached.
 
 4. Run the agent with Diagrid:
 
@@ -352,7 +341,7 @@ Inside the agent, identity is deliberately ordinary. `POST /agent/run` passes th
 | `agent.go` | The agent loop: model, tools, model. This is where the verified subject is substituted over the model's guess |
 | `tools.go` | Both tools: `myBookings(subject)` runs in-process, `accountSummary(account_id)` goes out through Diagrid's MCP proxy and carries the caller with it |
 | `crm/main.go` | The stand-in CRM behind MCP. Its one tool reports the user and the agent it was called for |
-| `resources/` | The `MCPServer` registration and the access policy whose `requireUser: true` turns on on-behalf-of |
+| `resources/` | `crm-mcp.yaml`, the `MCPServer` registration. Its access policy is set with `diagrid mcpserver access` commands, not a file |
 | `fake_model.go` | The deterministic canned model, so the quickstart needs no API key |
 | `local_identity.go` | The opt-in throwaway issuer, behind the `offline` build tag. Never part of a deployment |
 | `local_identity_disabled.go` | The `!offline` half of that guard: the stub that refuses to start |

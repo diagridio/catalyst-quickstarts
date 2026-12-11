@@ -85,24 +85,15 @@ diagrid project create enterprise-identity-dotnet-quickstart --use --wait
 ```bash
 diagrid appid create identity-agent --wait
 diagrid apply -f resources/crm-mcp.yaml
-diagrid apply -f resources/crm-mcp-access.yaml
+diagrid mcpserver access grant crm-mcp --caller identity-agent --allow-tools "*" --wait
+diagrid mcpserver access user-identity require crm-mcp --wait
 ```
 
-`crm-mcp.yaml` scopes the CRM to `identity-agent`, so that App ID is created first. The second command registers the CRM as an MCP server so the agent reaches it through Diagrid. The third grants access:
+`crm-mcp.yaml` scopes the CRM to `identity-agent`, so that App ID is created first. The second command registers the CRM as an MCP server so the agent reaches it through Diagrid.
 
-```yaml
-rules:
-  - callers:
-      - appID: identity-agent
-    grants:
-      - capability: tools
-        names: ["*"]
-auth:
-  spiffeJWT:
-    requireUser: true
-```
+Registering the MCP server also creates its access policy, which refuses every caller until you grant one. You change that policy with `diagrid mcpserver access` commands; it cannot be applied as a file. `access grant` lets `identity-agent` call every CRM tool.
 
-`requireUser: true` is what turns on on-behalf-of. With it set, Diagrid mints a token carrying the calling user before forwarding to the CRM, and refuses the call outright when there is no user to act for. Leave it off and the CRM is reached by the agent alone, with no user attached.
+`access user-identity require` is what turns on on-behalf-of. With it set, Diagrid mints a token carrying the calling user before forwarding to the CRM, and refuses the call outright when there is no user to act for. Leave it off and the CRM is reached by the agent alone, with no user attached.
 
 4. Run both apps with Diagrid:
 
@@ -352,7 +343,7 @@ The outbound half is smaller still. `account_summary` reaches Diagrid's MCP prox
 | `agent/CannedChatClient.cs` | The deterministic canned model, so the quickstart needs no API key |
 | `agent/LocalIdentity.cs` | The opt-in throwaway issuer for the offline section and the tests. Debug builds only |
 | `crm-mcp/Program.cs` | The stand-in CRM behind MCP. Its one tool reports the user and the agent it was called for |
-| `resources/` | The `MCPServer` registration and the access policy whose `requireUser: true` turns on on-behalf-of |
+| `resources/` | `crm-mcp.yaml`, the `MCPServer` registration. Its access policy is set with `diagrid mcpserver access` commands, not a file |
 | `dev-enterprise-identity.yaml` | The `diagrid dev run` file: `identity-agent` on port 8006, `crm-mcp` on 8007 |
 | `unit-tests/IdentityTests.cs` | The offline tests: `401`, `403`, `200`, and the verified subject reaching the tool. `dotnet test unit-tests` |
 | `test.http` | The same four requests, for the VS Code REST Client. Its credential-bearing pair needs the offline issuer |

@@ -61,14 +61,16 @@ APP_PORT = 8006
 # registering the MCP server creates it, and a hand-made one collides by name.
 
 #
-# The two `apply` commands register the CRM and its access policy. The policy is
-# what carries `requireUser: true`, so without it the outbound leg the README
+# `apply` registers the CRM, which also creates its access policy; the policy
+# cannot be applied as a file. The two `access` commands edit it. Without
+# `user-identity require` the outbound leg the README
 # walks through would silently downgrade to no user identity at all.
 SETUP = (
     "diagrid project create {project} --use --wait",
     "diagrid appid create identity-agent --wait",
     "diagrid apply -f resources/crm-mcp.yaml",
-    "diagrid apply -f resources/crm-mcp-access.yaml",
+    'diagrid mcpserver access grant crm-mcp --caller identity-agent --allow-tools "*" --wait',
+    "diagrid mcpserver access user-identity require crm-mcp --wait",
 )
 
 # README "## Setup". The documented `cd agents/langgraphjs/enterprise-identity`
