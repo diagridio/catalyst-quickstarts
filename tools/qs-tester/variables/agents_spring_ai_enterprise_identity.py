@@ -299,7 +299,7 @@ UNCOVERED = (
         "having and the one this harness cannot make",
     ),
     (
-        "DIAGRID_QUICKSTART_IDENTITY=local mvn -f identity-agent/pom.xml spring-boot:run",
+        "DIAGRID_QUICKSTART_IDENTITY=local mvn -f identity-agent/pom.xml -Poffline spring-boot:run",
         "README '## Run Offline Without a Diagrid Project'. It replaces Diagrid "
         "with a throwaway in-process issuer to make the 200, 403 and 401 reachable "
         "with no project at all, and it binds the same port 8006 as `dev run`. That "
