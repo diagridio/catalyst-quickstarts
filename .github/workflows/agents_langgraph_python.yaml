@@ -22,7 +22,7 @@ jobs:
     if: contains(fromJSON('["diagridio", "diagrid-labs"]'), github.repository_owner)
     steps:
       - uses: actions/checkout@a37ce9120846195fa4ece8f58b268e6043cb2f26 # v3.7.0
-      - uses: astral-sh/setup-uv@38f3f104447c67c051c4a08e39b64a148898af3a # v4.2.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
 
       # pytest is an ephemeral dependency on purpose. Adding it to
       # pyproject.toml would force a uv.lock regeneration, and a stale lock
