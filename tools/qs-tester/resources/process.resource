@@ -69,12 +69,23 @@ Run And Expect RC Zero
     [Documentation]    Run ${command} to completion and fail unless it exits 0.
     ...    Used for build commands, which are slow: default timeout 600s.
     [Arguments]    ${command}    ${cwd}=${EMPTY}    ${timeout}=600s
-    # Omit stdout= so Robot captures to a managed temp file it cleans up.
-    # Passing stdout=PIPE would write a stray file literally named "PIPE".
-    ${result}=    Run Process    ${command}    shell=True    cwd=${cwd}
-    ...    stderr=STDOUT    timeout=${timeout}
+    # Capture to a file, never to the default pipe. With a timeout, Run Process
+    # polls for the exit without reading the pipe, so a command that prints more
+    # than the 64 KiB pipe buffer blocks on its next write and never exits. A cold
+    # `mvn package` does exactly that with its download progress lines, and was
+    # killed at the timeout every time.
+    ${id}=    Evaluate    uuid.uuid4().hex    modules=uuid
+    ${out}=    Set Variable    ${TEMPDIR}${/}qs-run-${id}.log
+    TRY
+        ${result}=    Run Process    ${command}    shell=True    cwd=${cwd}
+        ...    stdout=${out}    stderr=STDOUT    timeout=${timeout}
+        # Read now: ProcessResult reads a stdout file lazily, and it is removed below.
+        ${output}=    Set Variable    ${result.stdout}
+    FINALLY
+        Remove File    ${out}
+    END
     Should Be Equal As Integers    ${result.rc}    0
-    ...    msg=Command failed (rc=${result.rc}): ${command}\n${result.stdout}
+    ...    msg=Command failed (rc=${result.rc}): ${command}\n${output}
     RETURN    ${result}
 
 Stop Process Tree

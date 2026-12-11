@@ -12,12 +12,9 @@ Resource    process.resource
 *** Keywords ***
 Build Quickstart
     [Documentation]    Run the install command from the quickstart's README section 4.
-    ...    A data module may set `build_timeout` for a build whose cold
-    ...    dependency download needs longer than the 900s default.
     [Arguments]    ${qs}
-    ${timeout}=    Evaluate    $qs.get('build_timeout', '900s')
     Log    Building ${qs}[dir]: ${qs}[install]    console=True
-    Run And Expect RC Zero    ${qs}[install]    cwd=${qs}[dir]    timeout=${timeout}
+    Run And Expect RC Zero    ${qs}[install]    cwd=${qs}[dir]    timeout=900s
 
 Suite Log File
     [Documentation]    One captured `diagrid dev run` stream per (api, language).

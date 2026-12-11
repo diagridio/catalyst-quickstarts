@@ -33,13 +33,6 @@ SETUP = (
 # README "## Setup". The `#` comment line above it is not a command.
 INSTALL = "mvn package -DskipTests"
 
-# Build Quickstart's timeout for INSTALL. A cold `mvn package` on a CI runner
-# (empty ~/.m2) was killed at the 900s default while Maven was still
-# downloading dependencies; the same build with an empty repository takes
-# seconds on a fast connection, so the time goes on the download from Maven
-# Central, not the compile.
-BUILD_TIMEOUT = "2400s"
-
 RUN = "diagrid dev run -f dev-spring-ai-crash-recovery.yaml --approve"
 
 # Empty on purpose. The README documents `diagrid project delete <name>`
@@ -174,7 +167,6 @@ def get_quickstart():
         "dir": QUICKSTART_DIR,
         "setup": SETUP,
         "install": INSTALL,
-        "build_timeout": BUILD_TIMEOUT,
         "run": RUN,
         "teardown": TEARDOWN,
         "health_probes": HEALTH_PROBES,

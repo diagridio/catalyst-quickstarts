@@ -68,13 +68,6 @@ SETUP = (
 # ${qs}[dir], and both the agent and the stand-in CRM have to be built by it.
 INSTALL = "mvn package -DskipTests"
 
-# Build Quickstart's timeout for INSTALL. A cold `mvn package` on a CI runner
-# (empty ~/.m2) was killed at the 900s default while Maven was still
-# downloading dependencies; the same build with an empty repository takes
-# seconds on a fast connection, so the time goes on the download from Maven
-# Central, not the compile.
-BUILD_TIMEOUT = "2400s"
-
 # README "## Run with Diagrid", step 4. Bare of `--project` on purpose: the
 # documented `project create` carries `--use`, and reproducing that dependency is
 # deliberate, so a regression in `--use` breaks this suite instead of silently
@@ -347,7 +340,6 @@ def get_quickstart():
         "dir": QUICKSTART_DIR,
         "setup": list(SETUP),
         "install": INSTALL,
-        "build_timeout": BUILD_TIMEOUT,
         "run": RUN,
         "teardown": list(TEARDOWN),
         "health_probes": [list(probe) for probe in HEALTH_PROBES],
