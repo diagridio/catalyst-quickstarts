@@ -83,6 +83,25 @@
           </execution>
         </executions>
       </plugin>
+      <!-- `mvn verify` checks the packaged jar itself: no offline issuer in it, and local mode
+           on it exits at startup. See OfflineIssuerPackagingIT. -->
+      <plugin>
+        <groupId>org.apache.maven.plugins</groupId>
+        <artifactId>maven-failsafe-plugin</artifactId>
+        <executions>
+          <execution>
+            <goals>
+              <goal>integration-test</goal>
+              <goal>verify</goal>
+            </goals>
+          </execution>
+        </executions>
+        <configuration>
+          <systemPropertyVariables>
+            <agent.jar>${project.build.directory}/${project.build.finalName}.jar</agent.jar>
+          </systemPropertyVariables>
+        </configuration>
+      </plugin>
       <plugin>
         <groupId>org.apache.maven.plugins</groupId>
         <artifactId>maven-surefire-plugin</artifactId>
@@ -105,6 +124,10 @@
          than adding to it, so the class is compiled once. -->
     <profile>
       <id>offline</id>
+      <properties>
+        <!-- This build puts the issuer in the jar on purpose, so the packaged-jar check is off. -->
+        <skipITs>true</skipITs>
+      </properties>
       <build>
         <plugins>
           <plugin>

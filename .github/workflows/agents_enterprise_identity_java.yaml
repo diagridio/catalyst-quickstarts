@@ -47,6 +47,10 @@ jobs:
       # one starts running without an edit here. The offline identity mode the
       # tests need is set for the surefire fork in identity-agent/pom.xml rather
       # than here, so `mvn test` behaves the same on a laptop.
+      #
+      # `verify`, not `test`, so failsafe also checks the packaged jar the
+      # Dockerfile ships (OfflineIssuerPackagingIT): the offline issuer is not
+      # in it, and DIAGRID_QUICKSTART_IDENTITY=local on it exits at startup.
       - name: inbound identity tests
         run: |
-          cd agents/spring-ai/enterprise-identity && mvn -B test
+          cd agents/spring-ai/enterprise-identity && mvn -B verify
