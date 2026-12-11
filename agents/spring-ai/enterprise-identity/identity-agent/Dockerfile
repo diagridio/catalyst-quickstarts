@@ -1,6 +1,6 @@
 # Same shape as every other Java image in this repository: the jar is built by Maven first and the
 # image only carries it.
-FROM amazoncorretto:25-alpine@sha256:1124f698f69d2185828dbd1a1ebeb9aee21884ac64bed7af3deeafd20b21a9dc
+FROM amazoncorretto:27-alpine@sha256:2a1963f0f2748128ca5ca81cc9ea69f26f1af4be481997afb04e8fb32f19aa4f
 EXPOSE 8006
 ENV APP_PORT=8006
 VOLUME /tmp
