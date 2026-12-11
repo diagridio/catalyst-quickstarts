@@ -45,6 +45,8 @@ x86/
 [Aa][Rr][Mm]64/
 bld/
 [Bb]in/
+# Rust keeps extra binaries' sources in src/bin/; that is source, not .NET output.
+!agents/goose/src/bin/
 [Oo]bj/
 [Ll]og/
 [Ll]ogs/
