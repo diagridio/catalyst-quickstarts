@@ -29,36 +29,78 @@ on:
         required: false
         type: string
         default: ''
+  # Every pull request, with no paths filter: `e2e-summary` must report on all
+  # of them to be usable as a required check. The `plan` job decides what each
+  # one provisions, from its changed paths, and provisions nothing for a pull
+  # request no suite depends on.
   pull_request:
-    # The `lint` job's two doc-sync checkers only run when this workflow does,
-    # so every input they read has to appear here: the harness, the suites, the
-    # quickstart READMEs at both depths (`agents/spring-ai/event-planner` is
-    # three levels deep) and the skill whose prose `check_skill_docs.py` guards
-    # -- a PR that edits only `.claude/skills/add-quickstart-e2e-test` is the
-    # exact drift that checker exists to catch.
-    paths:
-      - 'tools/qs-tester/**'
-      - '.claude/skills/add-quickstart-e2e-test/**'
-      - '*/tests/quickstart.robot'
-      - '*/*/tests/quickstart.robot'
-      - '*/*/*/tests/quickstart.robot'
-      - '*/*/README.md'
-      - '*/*/*/README.md'
-      - '.github/workflows/e2e-quickstarts.yml'
 
-# Do not cancel in progress: a cancelled leg never runs teardown and leaks its
-# Diagrid project.
+# One group per pull request, one for the nightly and one per dispatched ref,
+# so pull requests never cancel each other or the nightly. GitHub still keeps
+# only one pending run per group: a second push to the same pull request
+# replaces its own pending run, which is the run nobody needs any more.
+#
+# Never cancel in progress: a cancelled leg never runs teardown and leaks its
+# Diagrid project. The cap on projects that exist at once is not a concurrency
+# group either (that would cancel pending runs again); each leg takes a slot
+# from ci/wait-for-slot.sh instead.
 concurrency:
-  group: e2e-quickstarts
+  group: >-
+    e2e-quickstarts-${{
+      github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number)
+      || github.event_name == 'schedule' && 'nightly'
+      || format('dispatch-{0}', github.ref_name)
+    }}
   cancel-in-progress: false
 
-permissions:
-  contents: read
-  issues: write
+permissions: {}
+
+env:
+  # The most Diagrid projects that e2e legs hold at once, across every run of
+  # this workflow. ci/wait-for-slot.sh enforces it.
+  E2E_PROJECT_SLOTS: '2'
 
 jobs:
+  # Decides which legs this run provisions. See ci/plan-run.sh.
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      canonical: ${{ steps.plan.outputs.canonical }}
+      agents: ${{ steps.plan.outputs.agents }}
+      blocked: ${{ steps.plan.outputs.blocked }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - id: plan
+        name: Choose the legs to run
+        env:
+          EVENT: ${{ github.event_name }}
+          GH_TOKEN: ${{ github.token }}
+          OWNER_ALLOWED: ${{ contains(fromJSON('["diagridio", "diagrid-labs"]'), github.repository_owner) }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          PR_AUTHOR: ${{ github.event.pull_request.user.login }}
+          # Through the environment, never interpolated into a script: the
+          # dispatch inputs are free text.
+          IN_LANGUAGE: ${{ inputs.language }}
+          IN_API: ${{ inputs.api }}
+          IN_SUITES: ${{ inputs.suites }}
+          # Whether each secret a leg can read is available to this run, never
+          # its value. A Dependabot pull request sees only Dependabot secrets.
+          HAS_DIAGRID_API_KEY: ${{ secrets.DIAGRID_API_KEY != '' }}
+          HAS_OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY != '' }}
+          HAS_ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+          HAS_GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
+        run: bash tools/qs-tester/ci/plan-run.sh
+
   lint:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
@@ -85,14 +127,17 @@ jobs:
         run: (cd tools/qs-tester && uv run robot --outputdir results/harness resources/tests)
 
   # Also on a manual dispatch, so a key or reaper change can be checked without
-  # waiting for the nightly. Safe to run any time: it only deletes qs-ci-*
-  # projects older than 6h, and the concurrency group above keeps it from
-  # overlapping a run whose projects are still in use.
+  # waiting for the nightly. Safe to run any time, alongside any other run: it
+  # only deletes qs-ci-* projects older than 6h, and no leg can hold a project
+  # that long: every leg job times out within 330 minutes of starting. Keep
+  # those timeouts under 6h, or reap could delete a project still in use.
   reap:
     if: >-
       (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')
       && contains(fromJSON('["diagridio", "diagrid-labs"]'), github.repository_owner)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     environment: shared-production
     env:
       DIAGRID_API_KEY: ${{ secrets.DIAGRID_API_KEY }}
@@ -123,83 +168,50 @@ jobs:
       - name: Delete qs-ci-* projects older than 6h
         run: bash tools/qs-tester/ci/reap-orphans.sh
 
-  # The agents matrix comes from the suite manifest rather than being written out
-  # here, so registering a suite is one row in variables/suites.py and no YAML
-  # edit at all.
-  discover:
-    if: github.event_name != 'pull_request' && contains(fromJSON('["diagridio", "diagrid-labs"]'), github.repository_owner)
-    runs-on: ubuntu-latest
-    outputs:
-      agents: ${{ steps.list.outputs.agents }}
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
-      - name: Sync harness
-        run: (cd tools/qs-tester && uv sync)
-      - id: list
-        name: List agent suites
-        env:
-          # Through the environment, never interpolated into the script below: a
-          # dispatch input is free text, and ${{ }} inside `run:` would paste it
-          # into the shell. Empty for every event except a dispatch that set it.
-          SUITES: ${{ github.event_name == 'workflow_dispatch' && inputs.suites || '' }}
-        run: |
-          cd tools/qs-tester
-          # A scheduled run takes only the suites opted into `nightly`, because
-          # each one costs a project with agent infrastructure plus real model
-          # tokens. A manual dispatch runs every registered agent suite, unless
-          # the `suites` input names a subset.
-          nightly=""
-          if [ "${{ github.event_name }}" = "schedule" ]; then
-            nightly="--nightly"
-          fi
-          agents="$(uv run python ci/list-suites.py --matrix agent $nightly)"
-          if [ -n "$SUITES" ]; then
-            if ! printf '%s' "$SUITES" | grep -Eq '^[a-z0-9-]+(,[a-z0-9-]+)*$'; then
-              echo "::error::The suites input must be comma-separated suite names with no spaces, e.g. crewai,adk (got: $SUITES)"
-              exit 1
-            fi
-            registered="$(jq -r 'map(.name) | join(", ")' <<<"$agents")"
-            unknown="$(jq -nr --argjson all "$agents" --arg want "$SUITES" \
-              '($want | split(",")) - ($all | map(.name)) | join(", ")')"
-            if [ -n "$unknown" ]; then
-              echo "::error::Unknown agent suite(s): $unknown. Registered: $registered"
-              exit 1
-            fi
-            agents="$(jq -c --arg want "$SUITES" \
-              '[.[] | select(.name as $n | ($want | split(",")) | index($n))]' <<<"$agents")"
-          fi
-          echo "agents=$agents" >> "$GITHUB_OUTPUT"
-          echo "Agent suites for this run: $agents"
-
+  # One leg per language, running the APIs `plan` chose for it against one
+  # project. Both matrices come from the suite manifest (via `plan`), so
+  # registering a suite is one row in variables/suites.py and no YAML edit.
+  #
+  # The job name's "e2e / " prefix is what ci/wait-for-slot.sh counts. Keep it
+  # on every job that provisions a project, and off every job that does not.
   e2e:
-    # Skipped when a dispatch names agent suites: that run is a check of those
-    # suites, not of the canonical APIs. `e2e-agents` keeps going because its own
-    # condition uses always() and only requires `discover` to have succeeded.
-    if: >-
-      github.event_name != 'pull_request'
-      && contains(fromJSON('["diagridio", "diagrid-labs"]'), github.repository_owner)
-      && !(github.event_name == 'workflow_dispatch' && inputs.suites != '')
+    name: e2e / ${{ matrix.lang }}
+    needs: plan
+    if: needs.plan.outputs.canonical != '[]' && needs.plan.outputs.canonical != ''
     runs-on: ubuntu-latest
     environment: shared-production
-    timeout-minutes: 90
+    # Up to 240 minutes waiting for a slot, then the leg itself.
+    timeout-minutes: 330
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
-      # Never more than two concurrent Diagrid projects. Order pairs each
-      # build-heavy language with a fast one so both slots stay busy.
+      # A run's own legs queue here rather than all waiting in
+      # ci/wait-for-slot.sh, which polls the API while it waits. The order
+      # (java, javascript, csharp, python) pairs each build-heavy language with
+      # a fast one so both slots stay busy.
       max-parallel: 2
       matrix:
-        # On workflow_dispatch with a specific language, run only that one leg
-        # (the deliberate first-run procedure is "dispatch one language, then
-        # the full matrix", so it must not still create four projects). Any
-        # other trigger -- schedule, pull_request, or a dispatch left at the
-        # "all" default -- runs the full four-leg matrix in this fixed order.
-        lang: ${{ fromJSON( (github.event_name == 'workflow_dispatch' && inputs.language != 'all') && format('["{0}"]', inputs.language) || '["java","javascript","csharp","python"]' ) }}
+        include: ${{ fromJSON(needs.plan.outputs.canonical) }}
     env:
       DIAGRID_API_KEY: ${{ secrets.DIAGRID_API_KEY }}
       LANG_ID: ${{ matrix.lang }}
+      APIS: ${{ matrix.apis }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # Before anything is provisioned, so a leg that waits holds nothing.
+      - name: Wait for a Diagrid project slot
+        timeout-minutes: 240
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_FILE: e2e-quickstarts.yml
+          JOB_ID: ${{ job.check_run_id }}
+        run: bash tools/qs-tester/ci/wait-for-slot.sh
+
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
 
       - name: Set up .NET
@@ -272,33 +284,34 @@ jobs:
       # it is what pre-fetches the build *plugins*. Verify any change here the
       # same way: prewarm into an empty repo, then build with -o and require
       # BUILD SUCCESS. Do not drop either goal.
+      #
+      # Only the modules of the APIs this leg runs: workflow/java, state/java,
+      # pubsub/java/{publisher,subscriber}, invocation/java/{client,server}.
       - name: Pre-warm Maven dependencies
         if: matrix.lang == 'java'
         run: |
-          for dir in workflow/java state/java \
-                     pubsub/java/publisher pubsub/java/subscriber \
-                     invocation/java/client invocation/java/server; do
-            echo "::group::prewarm $dir"
-            mvn -q -B -f "$dir/pom.xml" dependency:go-offline || true
-            mvn -q -B -f "$dir/pom.xml" dependency:resolve || true
-            echo "::endgroup::"
+          for api in $APIS; do
+            while IFS= read -r pom; do
+              echo "::group::prewarm ${pom%/pom.xml}"
+              mvn -q -B -f "$pom" dependency:go-offline || true
+              mvn -q -B -f "$pom" dependency:resolve || true
+              echo "::endgroup::"
+            done < <(find "$api/java" -name pom.xml -not -path '*/target/*' | sort)
           done
 
+      # 75 minutes, the old whole-leg timeout less setup, now that the job's
+      # own timeout also covers the wait for a slot.
       - name: Run quickstart suites
+        timeout-minutes: 75
         run: |
           mkdir -p tools/qs-tester/results
           cd tools/qs-tester
-          # Run every API even if an earlier one fails, so one nightly run reports
-          # all broken APIs for this language. The `if !` guard is exempt from set -e.
-          # inputs.api is empty on a scheduled run (workflow_dispatch inputs
-          # don't apply) and "all" on a dispatch left at its default; both
-          # mean "run every API".
-          apis="${{ inputs.api }}"
-          if [ -z "$apis" ] || [ "$apis" = "all" ]; then
-            apis="workflow state pubsub invocation"
-          fi
+          # Run every API even if an earlier one fails, so one run reports all
+          # broken APIs for this language. The `if !` guard is exempt from set -e.
+          # APIS is the matrix entry `plan` wrote: every API on a nightly, the
+          # `api` input on a dispatch, the affected ones on a pull request.
           failed=""
-          for api in $apis; do
+          for api in $APIS; do
             if ! uv run robot --outputdir "results/$api" \
                  --include "${{ matrix.lang }}" \
                  --variable "PROJECT:$PROJECT" \
@@ -326,27 +339,31 @@ jobs:
         if: always()
         run: bash tools/qs-tester/ci/teardown-project.sh
 
-  # Runs AFTER e2e, not alongside it. `max-parallel` is per-job, so two jobs at
-  # 2 would allow four concurrent Diagrid projects and break the two-project
-  # cap this workflow's concurrency comment relies on. `always()` is what still
-  # runs these suites when a language leg failed: a nightly run should report
-  # every broken quickstart, not stop at the first.
+  # Runs AFTER e2e, not alongside it. ci/wait-for-slot.sh would keep the
+  # project count down either way, but running both jobs at once would leave
+  # four legs polling it for two slots. `!cancelled()` is what still runs these
+  # suites when a language leg failed: a run should report every broken
+  # quickstart, not stop at the first.
   e2e-agents:
-    needs: [e2e, discover]
+    name: e2e / agents-${{ matrix.name }}
+    needs: [plan, e2e]
     if: >-
-      always()
-      && github.event_name != 'pull_request'
-      && contains(fromJSON('["diagridio", "diagrid-labs"]'), github.repository_owner)
-      && needs.discover.result == 'success'
-      && needs.discover.outputs.agents != '[]'
+      !cancelled()
+      && needs.plan.result == 'success'
+      && needs.plan.outputs.agents != '[]'
+      && needs.plan.outputs.agents != ''
     runs-on: ubuntu-latest
     environment: shared-production
-    timeout-minutes: 60
+    # Up to 240 minutes waiting for a slot, then the leg itself.
+    timeout-minutes: 300
+    permissions:
+      contents: read
+      actions: read
     strategy:
       fail-fast: false
       max-parallel: 2
       matrix:
-        include: ${{ fromJSON(needs.discover.outputs.agents) }}
+        include: ${{ fromJSON(needs.plan.outputs.agents) }}
     env:
       DIAGRID_API_KEY: ${{ secrets.DIAGRID_API_KEY }}
       # Declared literally rather than indexed from the matrix so the set of
@@ -358,6 +375,18 @@ jobs:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+
+      # Before anything is provisioned, so a leg that waits holds nothing.
+      - name: Wait for a Diagrid project slot
+        timeout-minutes: 240
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WORKFLOW_FILE: e2e-quickstarts.yml
+          JOB_ID: ${{ job.check_run_id }}
+        run: bash tools/qs-tester/ci/wait-for-slot.sh
+
       - uses: astral-sh/setup-uv@d4b2f3b6ecc6e67c4457f6d3e41ec42d3d0fcb86 # v5.4.2
 
       - name: Set up .NET
@@ -459,7 +488,10 @@ jobs:
       - name: Log in to Diagrid
         run: bash tools/qs-tester/ci/login.sh
 
+      # 50 minutes, the old whole-leg timeout less setup, now that the job's
+      # own timeout also covers the wait for a slot.
       - name: Run the suite
+        timeout-minutes: 50
         run: |
           cd tools/qs-tester
           if ! uv run robot --outputdir "results/agents-${{ matrix.name }}" \
@@ -488,6 +520,8 @@ jobs:
       failure() && github.event_name != 'pull_request'
       && !startsWith(github.ref_name, 'bot/diagrid-cli-')
     runs-on: ubuntu-latest
+    permissions:
+      issues: write
     steps:
       - name: Download failure summaries
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -566,3 +600,47 @@ jobs:
                 title, body, labels: ['e2e-failure'],
               });
             }
+
+  # The one check to make required. It passes when every leg `plan` chose
+  # passed, including when `plan` chose none, so a pull request no suite
+  # depends on is not held up. It fails when a leg failed or was cancelled, when
+  # lint failed, or when `plan` refused to provision (a secret the legs need is
+  # missing).
+  e2e-summary:
+    needs: [plan, lint, e2e, e2e-agents]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Check every job this run needed
+        env:
+          PLAN: ${{ needs.plan.result }}
+          LINT: ${{ needs.lint.result }}
+          E2E: ${{ needs.e2e.result }}
+          AGENTS: ${{ needs.e2e-agents.result }}
+          BLOCKED: ${{ needs.plan.outputs.blocked }}
+          CANONICAL: ${{ needs.plan.outputs.canonical }}
+          AGENT_LEGS: ${{ needs.plan.outputs.agents }}
+        run: |
+          failed=0
+          for pair in "plan:$PLAN" "lint:$LINT"; do
+            if [ "${pair#*:}" != success ]; then
+              echo "::error::${pair%%:*} ended with ${pair#*:}"
+              failed=1
+            fi
+          done
+          # A leg job is skipped when `plan` chose nothing for it.
+          for pair in "e2e:$E2E" "e2e-agents:$AGENTS"; do
+            case "${pair#*:}" in
+              success|skipped) ;;
+              *) echo "::error::${pair%%:*} ended with ${pair#*:}"; failed=1 ;;
+            esac
+          done
+          if [ -n "$BLOCKED" ]; then
+            echo "::error::$BLOCKED"
+            failed=1
+          fi
+          if [ "$CANONICAL" = "[]" ] && [ "$AGENT_LEGS" = "[]" ] && [ "$failed" = 0 ]; then
+            echo "No e2e leg was needed for this run."
+          fi
+          exit "$failed"
