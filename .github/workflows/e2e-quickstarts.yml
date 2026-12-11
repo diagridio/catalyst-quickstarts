@@ -56,11 +56,6 @@ permissions:
   contents: read
   issues: write
 
-env:
-  # The install.sh installer reads this as an env var (RELEASE_VERSION), not a
-  # positional argument, and its GCS layout requires the leading "v".
-  DIAGRID_CLI_VERSION: 'v1.119.0'
-
 jobs:
   lint:
     runs-on: ubuntu-latest
@@ -113,6 +108,11 @@ jobs:
       # check cannot be skipped without failing the step.
       - name: Install diagrid CLI
         run: |
+          # The pinned version lives in .github/diagrid-cli-version, outside this
+          # file, so the bump workflow can change it with the default token
+          # (which may not edit workflow files). install.sh reads it from
+          # RELEASE_VERSION and needs the leading "v".
+          DIAGRID_CLI_VERSION="$(tr -d '[:space:]' < .github/diagrid-cli-version)"
           curl -fsSL https://downloads.diagrid.io/cli/install.sh -o "$RUNNER_TEMP/install-diagrid.sh"
           RELEASE_VERSION="$DIAGRID_CLI_VERSION" bash "$RUNNER_TEMP/install-diagrid.sh" | tee "$RUNNER_TEMP/install-diagrid.log"
           if ! grep -q '^Signature verified' "$RUNNER_TEMP/install-diagrid.log"; then
@@ -239,6 +239,11 @@ jobs:
       # check cannot be skipped without failing the step.
       - name: Install diagrid CLI
         run: |
+          # The pinned version lives in .github/diagrid-cli-version, outside this
+          # file, so the bump workflow can change it with the default token
+          # (which may not edit workflow files). install.sh reads it from
+          # RELEASE_VERSION and needs the leading "v".
+          DIAGRID_CLI_VERSION="$(tr -d '[:space:]' < .github/diagrid-cli-version)"
           curl -fsSL https://downloads.diagrid.io/cli/install.sh -o "$RUNNER_TEMP/install-diagrid.sh"
           RELEASE_VERSION="$DIAGRID_CLI_VERSION" bash "$RUNNER_TEMP/install-diagrid.sh" | tee "$RUNNER_TEMP/install-diagrid.log"
           if ! grep -q '^Signature verified' "$RUNNER_TEMP/install-diagrid.log"; then
@@ -421,6 +426,11 @@ jobs:
       # check cannot be skipped without failing the step.
       - name: Install diagrid CLI
         run: |
+          # The pinned version lives in .github/diagrid-cli-version, outside this
+          # file, so the bump workflow can change it with the default token
+          # (which may not edit workflow files). install.sh reads it from
+          # RELEASE_VERSION and needs the leading "v".
+          DIAGRID_CLI_VERSION="$(tr -d '[:space:]' < .github/diagrid-cli-version)"
           curl -fsSL https://downloads.diagrid.io/cli/install.sh -o "$RUNNER_TEMP/install-diagrid.sh"
           RELEASE_VERSION="$DIAGRID_CLI_VERSION" bash "$RUNNER_TEMP/install-diagrid.sh" | tee "$RUNNER_TEMP/install-diagrid.log"
           if ! grep -q '^Signature verified' "$RUNNER_TEMP/install-diagrid.log"; then
@@ -472,7 +482,11 @@ jobs:
 
   report:
     needs: [lint, e2e, e2e-agents]
-    if: failure() && github.event_name != 'pull_request'
+    # A run on a Diagrid CLI bump branch reports to its own PR (the bump
+    # workflow sets a commit status), not to the nightly failure issue.
+    if: >-
+      failure() && github.event_name != 'pull_request'
+      && !startsWith(github.ref_name, 'bot/diagrid-cli-')
     runs-on: ubuntu-latest
     steps:
       - name: Download failure summaries
