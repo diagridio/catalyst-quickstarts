@@ -64,6 +64,10 @@ jobs:
   # Decides which legs this run provisions. See ci/plan-run.sh.
   plan:
     runs-on: ubuntu-latest
+    # The legs' environment, so the secrets checked below are the ones the legs
+    # will see, wherever they are defined. It has no protection rules or
+    # branch policy, so this adds no approval step.
+    environment: shared-production
     permissions:
       contents: read
       pull-requests: read
@@ -629,13 +633,20 @@ jobs:
               failed=1
             fi
           done
-          # A leg job is skipped when `plan` chose nothing for it.
-          for pair in "e2e:$E2E" "e2e-agents:$AGENTS"; do
-            case "${pair#*:}" in
-              success|skipped) ;;
-              *) echo "::error::${pair%%:*} ended with ${pair#*:}"; failed=1 ;;
+          # A leg job may be skipped only when `plan` chose nothing for it. A
+          # skip with legs planned means they never ran (the run was cancelled,
+          # say), which is not a pass.
+          leg_ok() {
+            # $1 job, $2 result, $3 planned matrix
+            case "$2" in
+              success) return 0 ;;
+              skipped) [ "$3" = "[]" ] && return 0 ;;
             esac
-          done
+            echo "::error::$1 ended with $2"
+            return 1
+          }
+          leg_ok e2e "$E2E" "$CANONICAL" || failed=1
+          leg_ok e2e-agents "$AGENTS" "$AGENT_LEGS" || failed=1
           if [ -n "$BLOCKED" ]; then
             echo "::error::$BLOCKED"
             failed=1

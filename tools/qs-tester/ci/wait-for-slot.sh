@@ -22,33 +22,55 @@ set -euo pipefail
 SLOTS="${E2E_PROJECT_SLOTS:-2}"
 WORKFLOW_FILE="${WORKFLOW_FILE:-e2e-quickstarts.yml}"
 POLL_SECONDS="${POLL_SECONDS:-60}"
+RETRY_SECONDS="${RETRY_SECONDS:-10}"
 TAB="$(printf '\t')"
+
+# `gh api` with three attempts. Fails if all three fail.
+api() {
+  local out attempt
+  for attempt in 1 2 3; do
+    if out="$(gh api "$@")"; then
+      printf '%s' "$out"
+      return 0
+    fi
+    echo "gh api $* failed (attempt $attempt of 3)" >&2
+    [ "$attempt" = 3 ] || sleep "$RETRY_SECONDS"
+  done
+  return 1
+}
 
 # All in-progress "e2e / " jobs of this workflow, one per line, tab-separated:
 # started_at, job id, run id, runner name. Oldest first; the job id breaks ties
-# between jobs that started in the same second.
+# between jobs that started in the same second. Fails if any request fails:
+# a list missing one run could hand out a slot that run's legs hold.
 #
 # Runs are listed in both states: a run reports "queued" while any of its jobs
 # is still queued (a matrix leg held back by max-parallel, say), even though
 # other jobs in it are already running.
 list_jobs() {
-  local runs run status
-  runs=""
+  local runs="" lines="" run status out
   for status in in_progress queued; do
-    runs="$runs $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_FILE/runs?status=$status&per_page=100" \
-      --jq '.workflow_runs[].id')"
+    out="$(api --paginate "repos/$GITHUB_REPOSITORY/actions/workflows/$WORKFLOW_FILE/runs?status=$status&per_page=100" \
+      --jq '.workflow_runs[].id')" || return 1
+    runs="$runs $out"
   done
   for run in $runs; do
-    gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?filter=latest&per_page=100" \
+    out="$(api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$run/jobs?filter=latest&per_page=100" \
       --jq '.jobs[]
             | select(.status == "in_progress" and (.name | startswith("e2e / ")))
-            | [.started_at, .id, .run_id, (.runner_name // "")] | @tsv'
-  done | sort -t "$TAB" -k1,1 -k2,2n
+            | [.started_at, .id, .run_id, (.runner_name // "")] | @tsv')" || return 1
+    [ -z "$out" ] || lines+="$out"$'\n'
+  done
+  printf '%s' "$lines" | sort -t "$TAB" -k1,1 -k2,2n
 }
 
 waited=0
 while true; do
-  jobs="$(list_jobs)"
+  # Fail closed: without a complete list there is no safe answer.
+  if ! jobs="$(list_jobs)"; then
+    echo "::error::Could not list the e2e jobs of $WORKFLOW_FILE, so no project slot was taken. Nothing was provisioned."
+    exit 1
+  fi
   # Find this job: by its id when the workflow passed one, otherwise by run id
   # and runner name, which is unique among running jobs.
   rank="$(awk -F "$TAB" -v id="${JOB_ID:-}" -v run="$GITHUB_RUN_ID" -v runner="${RUNNER_NAME:-}" '
