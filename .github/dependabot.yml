@@ -10,3 +10,258 @@ updates:
     directory: "/"
     schedule:
       interval: weekly
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/adk"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/amazon-bedrock-agentcore"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/base"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/claude-agents"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/crewai"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/dapr-agents/durable-agent"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/dapr-agents/orchestrator"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/deepagents"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/goose"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/langchaingo/enterprise-identity"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/langgraph"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/langgraph/enterprise-identity"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/langgraphjs/enterprise-identity"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/mastra"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/microsoft-dotnet/enterprise-identity/agent"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/microsoft-dotnet/enterprise-identity/crm-mcp"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/openai-agents"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/pydantic-ai"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/spring-ai/enterprise-identity/crm-mcp"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/spring-ai/enterprise-identity/identity-agent"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/agents/strands"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/dapr-agents/durable-agent"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/dapr-agents/multi-agent-workflow"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/invocation/csharp/client"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/invocation/csharp/server"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/invocation/java/client"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/invocation/java/server"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/invocation/javascript/client"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/invocation/javascript/server"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/invocation/python/client"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/invocation/python/server"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/mcp-auth/python/mcp_client"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/mcp-auth/python/mcp_server"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/migration/app"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/pubsub/csharp/publisher"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/pubsub/csharp/subscriber"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/pubsub/java/publisher"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/pubsub/java/subscriber"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/pubsub/javascript/publisher"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/pubsub/javascript/subscriber"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/pubsub/python/publisher"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/pubsub/python/subscriber"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/state/csharp"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/state/java"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/state/javascript"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/state/python"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/workflow/csharp"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/workflow/java"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/workflow/javascript"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: "docker"
+    directory: "/workflow/python"
+    schedule:
+      interval: weekly
