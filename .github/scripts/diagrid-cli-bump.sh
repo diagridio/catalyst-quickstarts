@@ -8,14 +8,15 @@
 #   --write    Edit the files. Without it the script is a dry run: it prints
 #              the decision and the diff it would apply, and changes nothing.
 #
-# The latest release is the default RELEASE_VERSION in the public installer,
-# https://downloads.diagrid.io/cli/install.sh, which every CLI release updates.
+# The latest release is read from
+# https://downloads.diagrid.io/cli/release_version.txt, which holds a bare
+# X.Y.Z (no leading v). The pin and install.sh's RELEASE_VERSION need the v.
 #
 # Under GitHub Actions it also writes current=, version= and newer=true|false
 # to $GITHUB_OUTPUT.
 set -euo pipefail
 
-INSTALL_SH_URL="https://downloads.diagrid.io/cli/install.sh"
+LATEST_URL="https://downloads.diagrid.io/cli/release_version.txt"
 PIN_FILE=".github/diagrid-cli-version"
 SEMVER='^v[0-9]+\.[0-9]+\.[0-9]+$'
 
@@ -35,7 +36,7 @@ while [ $# -gt 0 ]; do
   case "$1" in
     --version) version="${2:-}"; shift 2 ;;
     --write) write=true; shift ;;
-    -h|--help) sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
     *) echo "error: unknown argument: $1" >&2; exit 2 ;;
   esac
 done
@@ -53,17 +54,17 @@ if ! [[ "$current" =~ $SEMVER ]]; then
 fi
 
 if [ -z "$version" ]; then
-  # Only the indented default assignment inside install.sh's
-  # `if [ -z ${RELEASE_VERSION+x} ]` block matches; require exactly one.
-  found="$(curl -fsSL "$INSTALL_SH_URL" \
-    | grep -E '^[[:space:]]+RELEASE_VERSION="v[0-9]+\.[0-9]+\.[0-9]+"[[:space:]]*$' \
-    | grep -Eo 'v[0-9]+\.[0-9]+\.[0-9]+' || true)"
-  if [ "$(printf '%s' "$found" | grep -c .)" != 1 ]; then
-    echo "error: expected one default RELEASE_VERSION in $INSTALL_SH_URL, found: '${found}'" >&2
+  if ! found="$(curl -fsS "$LATEST_URL")"; then
+    echo "error: could not fetch $LATEST_URL" >&2
     exit 1
   fi
-  version="$found"
-  echo "Latest release (default in $INSTALL_SH_URL): $version"
+  found="$(printf '%s' "$found" | tr -d '[:space:]')"
+  if ! [[ "$found" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "error: $LATEST_URL holds '$found', not an X.Y.Z version" >&2
+    exit 1
+  fi
+  version="v$found"
+  echo "Latest release ($LATEST_URL): $version"
 else
   echo "Requested version: $version"
 fi
