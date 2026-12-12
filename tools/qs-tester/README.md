@@ -466,7 +466,7 @@ The `diagrid` CLI installer (`https://downloads.diagrid.io/cli/install.sh`) does
 environment variable and requires the leading `v` (its GCS layout depends on it):
 
 ```bash
-curl -sL https://downloads.diagrid.io/cli/install.sh | RELEASE_VERSION="v1.119.0" bash
+curl -sL https://downloads.diagrid.io/cli/install.sh | RELEASE_VERSION="v1.152.0" bash
 ```
 
 CI installs the version pinned in `.github/diagrid-cli-version`; use the same
